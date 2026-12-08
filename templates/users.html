@@ -1,0 +1,205 @@
+{% extends "base.html" %}
+
+{% block title %}사용자 · 프로젝트 할당 | hspt_mon{% endblock %}
+{% block page_title %}사용자 · 프로젝트 할당 관리{% endblock %}
+
+{% block content %}
+<div class="maintenance-stack">
+  <section class="card">
+    <div class="section-header">
+      <h2>사용자 및 할당 현황</h2>
+      <div class="api-links">
+        <a class="api-link" href="/api/users" target="_blank" rel="noopener">REST API (JSON)</a>
+        <a class="api-link" href="/docs#/users" target="_blank" rel="noopener">API 문서</a>
+      </div>
+    </div>
+
+    {% if error_message %}
+    <p class="message" role="alert">{{ error_message }}</p>
+    {% endif %}
+    {% if notice_message %}
+    <p class="notice-banner" role="status">{{ notice_message }}</p>
+    {% endif %}
+
+    {% if allowed %}
+    <div class="sample-grid">
+      <div class="metric-box">
+        <div class="metric-label">전체 사용자</div>
+        <div class="metric-value">{{ summary.total }} 명</div>
+      </div>
+      <div class="metric-box">
+        <div class="metric-label">활성 계정</div>
+        <div class="metric-value">{{ summary.active }} 명</div>
+      </div>
+      <div class="metric-box">
+        <div class="metric-label">할당 가능 프로젝트</div>
+        <div class="metric-value">{{ summary.assignable_projects }} 개</div>
+      </div>
+    </div>
+    {% endif %}
+  </section>
+
+  {% if allowed %}
+  <section class="card" aria-labelledby="user-create-title">
+    <div class="section-header">
+      <h2 id="user-create-title">새 사용자 등록</h2>
+    </div>
+    <form class="maintenance-form" method="post" action="/users">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="form-grid">
+        <div class="form-field">
+          <label for="username">아이디</label>
+          <input id="username" name="username" type="text" maxlength="50" placeholder="예: operator01" required>
+        </div>
+
+        <div class="form-field">
+          <label for="email">이메일</label>
+          <input id="email" name="email" type="email" maxlength="255" placeholder="예: operator01@example.com" required>
+        </div>
+
+        <div class="form-field">
+          <label for="full_name">이름</label>
+          <input id="full_name" name="full_name" type="text" maxlength="100" placeholder="예: 홍길동" required>
+        </div>
+
+        <div class="form-field">
+          <label for="password">비밀번호</label>
+          <input id="password" name="password" type="password" minlength="4" maxlength="250" placeholder="4자 이상 입력" required>
+        </div>
+
+        <div class="form-field">
+          <label for="department">소속 / 부서</label>
+          <input id="department" name="department" type="text" maxlength="100" placeholder="예: 효성파워텍 운영팀">
+        </div>
+
+        <div class="form-field">
+          <label for="project_id">초기 할당 프로젝트 (선택)</label>
+          <select id="project_id" name="project_id">
+            <option value="">할당 안 함</option>
+            {% for project in assignable_projects %}
+            <option value="{{ project.id }}">[{{ project.code }}] {{ project.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="form-field">
+          <label for="role">초기 프로젝트 역할</label>
+          <select id="role" name="role">
+            {% for r in project_roles %}
+            <option value="{{ r }}" {% if r == "MEMBER" %}selected{% endif %}>{{ r }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        {% if user and user.is_superuser %}
+        <div class="form-field">
+          <label for="is_superuser">관리자 등급</label>
+          <select id="is_superuser" name="is_superuser">
+            <option value="0" selected>일반 사용자</option>
+            <option value="1">시스템 관리자 (Superuser)</option>
+          </select>
+        </div>
+        {% endif %}
+      </div>
+
+      <div class="form-actions">
+        <button class="primary-button" type="submit">사용자 등록</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="card" aria-labelledby="user-list-title">
+    <div class="section-header">
+      <h2 id="user-list-title">등록 사용자 및 프로젝트 할당 ({{ users_list | length }})</h2>
+    </div>
+
+    {% if users_list %}
+    <ul class="project-list">
+      {% for item in users_list %}
+      <li class="project-card">
+        <div class="project-top">
+          <div>
+            <span class="project-code">{{ item.username }} · {{ item.email }}</span>
+            <h3 class="project-name">
+              {{ item.full_name }}
+              {% if item.department %}
+              <span class="department-tag">{{ item.department }}</span>
+              {% endif %}
+            </h3>
+          </div>
+          <div class="badges">
+            {% if item.is_superuser %}
+            <span class="badge badge-role">SUPERUSER</span>
+            {% endif %}
+            {% if item.is_active %}
+            <span class="badge badge-status status-normal">ACTIVE</span>
+            {% else %}
+            <span class="badge badge-status status-inactive">INACTIVE</span>
+            {% endif %}
+          </div>
+        </div>
+
+        <div class="assigned-projects-wrap">
+          <p class="assigned-label">할당된 프로젝트:</p>
+          {% if item.projects %}
+          <div class="project-chips">
+            {% for proj in item.projects %}
+            <div class="project-chip">
+              <span>[{{ proj.project_code }}] {{ proj.project_name }} (<strong>{{ proj.role }}</strong>)</span>
+              {% set assignable_ids = assignable_projects | map(attribute='id') | list %}
+              {% if proj.project_id in assignable_ids %}
+              <form class="inline-form" method="post" action="/users/{{ item.id }}/projects/{{ proj.project_id }}/delete">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <button class="chip-remove-btn" type="submit" title="할당 해제" aria-label="{{ proj.project_name }} 할당 해제">×</button>
+              </form>
+              {% endif %}
+            </div>
+            {% endfor %}
+          </div>
+          {% else %}
+          <span class="metric-note">할당된 프로젝트가 없습니다.</span>
+          {% endif %}
+        </div>
+
+        <div class="project-meta">
+          {% if assignable_projects %}
+          <form class="assign-row" method="post" action="/users/{{ item.id }}/projects">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <select name="project_id" aria-label="{{ item.full_name }} 프로젝트 선택" required>
+              {% for project in assignable_projects %}
+              <option value="{{ project.id }}">[{{ project.code }}] {{ project.name }}</option>
+              {% endfor %}
+            </select>
+            <select name="role" aria-label="{{ item.full_name }} 역할 선택">
+              {% for r in project_roles %}
+              <option value="{{ r }}" {% if r == "MEMBER" %}selected{% endif %}>{{ r }}</option>
+              {% endfor %}
+            </select>
+            <button class="mini-btn mini-btn-success" type="submit">프로젝트 할당</button>
+          </form>
+          {% else %}
+          <span></span>
+          {% endif %}
+
+          {% if user and user.id != item.id %}
+          <form class="inline-form" method="post" action="/users/{{ item.id }}/active">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="is_active" value="{{ '0' if item.is_active else '1' }}">
+            <button class="mini-btn {{ 'mini-btn-danger' if item.is_active else 'mini-btn-success' }}" type="submit">
+              {{ '비활성화' if item.is_active else '활성화' }}
+            </button>
+          </form>
+          {% endif %}
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <div class="empty-state">
+      <p>등록된 사용자가 없습니다.</p>
+    </div>
+    {% endif %}
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

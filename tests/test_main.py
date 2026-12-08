@@ -5,12 +5,13 @@ import bcrypt
 import pytest
 from fastapi.testclient import TestClient
 
-from app import auth, collector, projects as project_service
+from app import auth, collector, projects as project_service, users as user_service
 from app.api.routes import auth as auth_routes
 from app.api.routes import maintenance as maintenance_routes
 from app.api.routes import projects as project_routes
 from app.api.routes import switchboards as switchboard_routes
 from app.api.routes import telemetry as telemetry_routes
+from app.api.routes import users as user_routes
 from app.api.routes import views as view_routes
 from app.main import app
 
@@ -602,3 +603,98 @@ def test_dedicated_collector_process_ingests_and_detects_vibration_change(monkey
         flush_res = collector_client.post("/flush")
         assert flush_res.status_code == 200
         assert flush_res.json()["flushed_windows"] == 1
+
+
+def _sample_managed_user_record() -> dict:
+    return {
+        "id": 21,
+        "username": "operator01",
+        "email": "operator01@example.com",
+        "full_name": "홍길동",
+        "department": "효성파워텍 운영팀",
+        "is_active": True,
+        "is_superuser": False,
+        "created_at": "2026-12-09T00:08:00",
+        "projects": [
+            {
+                "project_id": 2,
+                "project_code": "HSPT_AI1",
+                "project_name": "효성파워텍 스마트수배전반",
+                "role": "MEMBER",
+            }
+        ],
+    }
+
+
+def test_user_password_hash_is_compatible_with_auth_verify():
+    hashed = user_service.hash_password("secret-pw-123")
+    assert auth.verify_password("secret-pw-123", hashed)
+    assert not auth.verify_password("wrong-pw", hashed)
+
+
+def test_users_endpoints_require_authentication(client):
+    assert client.get("/api/users").status_code == 401
+    assert (
+        client.post(
+            "/api/users",
+            json={
+                "username": "op1",
+                "email": "op1@example.com",
+                "password": "password123",
+                "full_name": "운영자",
+            },
+        ).status_code
+        == 401
+    )
+    assert client.get("/users", follow_redirects=False).status_code == 303
+
+
+def test_users_api_and_page_register_and_assign_projects(client, monkeypatch):
+    _login_session(client, monkeypatch, user_id=1)
+    record = _sample_managed_user_record()
+
+    monkeypatch.setattr(user_routes, "get_user_summary", lambda uid: _sample_user(uid, is_superuser=True))
+    monkeypatch.setattr(user_routes, "can_manage_users", lambda _: True)
+    monkeypatch.setattr(user_routes, "list_users_with_projects", lambda _: [record])
+    monkeypatch.setattr(user_routes, "list_assignable_projects", lambda _: _sample_projects())
+    monkeypatch.setattr(user_routes, "create_user_account", lambda *_, **__: record)
+    monkeypatch.setattr(user_routes, "assign_user_project", lambda *_, **__: True)
+    monkeypatch.setattr(user_routes, "remove_user_project", lambda *_, **__: True)
+    monkeypatch.setattr(user_routes, "set_user_active_status", lambda *_, **__: True)
+
+    page = client.get("/users")
+    assert page.status_code == 200
+    assert "사용자 · 프로젝트 할당 관리" in page.text
+    assert "operator01" in page.text
+    assert "효성파워텍 스마트수배전반" in page.text
+
+    list_res = client.get("/api/users")
+    assert list_res.status_code == 200
+    assert list_res.json()["total"] == 1
+
+    create_res = client.post(
+        "/api/users",
+        json={
+            "username": "operator01",
+            "email": "operator01@example.com",
+            "password": "password123",
+            "full_name": "홍길동",
+            "assignments": [{"project_id": 2, "role": "MEMBER"}],
+        },
+    )
+    assert create_res.status_code == 201
+    assert create_res.json()["username"] == "operator01"
+
+    assign_res = client.post(
+        "/api/users/21/projects",
+        json={"project_id": 2, "role": "MANAGER"},
+    )
+    assert assign_res.status_code == 200
+    assert assign_res.json()["role"] == "MANAGER"
+
+    del_assign_res = client.delete("/api/users/21/projects/2")
+    assert del_assign_res.status_code == 204
+
+    active_res = client.patch("/api/users/21/active", json={"is_active": False})
+    assert active_res.status_code == 200
+    assert active_res.json()["is_active"] is False
