@@ -5,9 +5,12 @@ import bcrypt
 import pytest
 from fastapi.testclient import TestClient
 
-from app import auth, projects as project_service
+from app import auth, collector, projects as project_service
 from app.api.routes import auth as auth_routes
+from app.api.routes import maintenance as maintenance_routes
 from app.api.routes import projects as project_routes
+from app.api.routes import switchboards as switchboard_routes
+from app.api.routes import telemetry as telemetry_routes
 from app.api.routes import views as view_routes
 from app.main import app
 
@@ -301,13 +304,13 @@ def test_menu_layout_switcher_and_sample_views(client, monkeypatch):
     assert dashboard.status_code == 200
     assert 'data-set-menu="left"' in dashboard.text
     assert 'data-set-menu="top"' in dashboard.text
-    assert "/views/telemetry" in dashboard.text
+    assert "/telemetry" in dashboard.text
     assert "/views/alarms" in dashboard.text
 
-    telemetry = client.get("/views/telemetry")
-    assert telemetry.status_code == 200
-    assert "계측 데이터" in telemetry.text
-    assert 'class="nav-item is-active" href="/views/telemetry"' in telemetry.text
+    sensors = client.get("/views/sensors")
+    assert sensors.status_code == 200
+    assert "온도 · 부분방전" in sensors.text
+    assert 'class="nav-item is-active" href="/views/sensors"' in sensors.text
 
     assert client.get("/views/unknown").status_code == 404
 
@@ -328,3 +331,274 @@ def test_dashboard_has_list_and_map_view_toggle(client, monkeypatch):
     assert 'id="mobile-menu-toggle"' in response.text
     assert 'name="viewport"' in response.text
     assert "경기 안양 (샘플 위치)" in response.text
+
+
+def _sample_maintenance_record() -> dict:
+    return {
+        "id": 10,
+        "project_id": 2,
+        "project_code": "HSPT_AI1",
+        "project_name": "효성파워텍 스마트수배전반",
+        "title": "고압반 A-1 절연저항 정기점검",
+        "maintenance_type": "정기점검",
+        "status": "SCHEDULED",
+        "scheduled_date": "2026-12-15",
+        "completed_date": None,
+        "inspector_name": "김동진",
+        "notes": "연말 정기 점검",
+        "created_by_id": 6,
+        "created_at": "2026-12-08T14:20:00",
+        "updated_at": "2026-12-08T14:20:00",
+    }
+
+
+def test_maintenance_endpoints_require_authentication(client):
+    assert client.get("/api/maintenance").status_code == 401
+    assert client.post("/api/maintenance", json={"project_id": 2, "title": "점검"}).status_code == 401
+    assert client.get("/maintenance", follow_redirects=False).status_code == 303
+
+
+def test_maintenance_api_crud_and_page(client, monkeypatch):
+    _login_session(client, monkeypatch, user_id=6)
+    record = _sample_maintenance_record()
+
+    monkeypatch.setattr(maintenance_routes, "get_user_summary", lambda uid: _sample_user(uid))
+    monkeypatch.setattr(maintenance_routes, "list_managed_projects", lambda _: _sample_projects())
+    monkeypatch.setattr(maintenance_routes, "list_maintenance_records", lambda *_, **__: [record])
+    monkeypatch.setattr(maintenance_routes, "create_maintenance_record", lambda *_, **__: record)
+    monkeypatch.setattr(
+        maintenance_routes,
+        "update_maintenance_record",
+        lambda *_, **kwargs: {**record, "status": kwargs.get("status", "COMPLETED")},
+    )
+    monkeypatch.setattr(maintenance_routes, "delete_maintenance_record", lambda *_: True)
+
+    page = client.get("/maintenance")
+    assert page.status_code == 200
+    assert "유지보수 관리" in page.text
+    assert "고압반 A-1 절연저항 정기점검" in page.text
+
+    list_res = client.get("/api/maintenance")
+    assert list_res.status_code == 200
+    assert list_res.json()["total"] == 1
+
+    create_res = client.post(
+        "/api/maintenance",
+        json={"project_id": 2, "title": "고압반 A-1 절연저항 정기점검"},
+    )
+    assert create_res.status_code == 201
+    assert create_res.json()["id"] == 10
+
+    patch_res = client.patch("/api/maintenance/10", json={"status": "COMPLETED"})
+    assert patch_res.status_code == 200
+    assert patch_res.json()["status"] == "COMPLETED"
+
+    del_res = client.delete("/api/maintenance/10")
+    assert del_res.status_code == 204
+
+
+def _sample_switchboard() -> dict:
+    return {
+        "id": 100,
+        "project_id": 2,
+        "project_code": "HSPT_AI1",
+        "project_name": "효성파워텍 스마트수배전반",
+        "panel_code": "SWB-A1-001",
+        "panel_name": "본관 1층 고압배전반 A-1",
+        "panel_type": "고압배전반",
+        "rated_voltage": "22.9 kV",
+        "rated_current": "630 A",
+        "location_name": "경기 안양 제1공장 전기실",
+        "latitude": 37.3943,
+        "longitude": 126.9568,
+        "manufacturer": "효성파워텍",
+        "installed_date": "2026-10-15",
+        "status": "NORMAL",
+        "notes": "메인 수배전반",
+        "created_by_id": 6,
+        "created_at": "2026-12-08T14:55:00",
+        "updated_at": "2026-12-08T14:55:00",
+    }
+
+
+def test_switchboards_endpoints_require_authentication(client):
+    assert client.get("/api/switchboards").status_code == 401
+    assert (
+        client.post(
+            "/api/switchboards",
+            json={"project_id": 2, "panel_code": "SWB-1", "panel_name": "테스트반"},
+        ).status_code
+        == 401
+    )
+    assert client.get("/switchboards", follow_redirects=False).status_code == 303
+
+
+def test_switchboards_api_crud_and_page(client, monkeypatch):
+    _login_session(client, monkeypatch, user_id=6)
+    item = _sample_switchboard()
+
+    monkeypatch.setattr(switchboard_routes, "get_user_summary", lambda uid: _sample_user(uid))
+    monkeypatch.setattr(switchboard_routes, "list_managed_projects", lambda _: _sample_projects())
+    monkeypatch.setattr(switchboard_routes, "list_switchboards", lambda *_, **__: [item])
+    monkeypatch.setattr(switchboard_routes, "get_switchboard", lambda *_: item)
+    monkeypatch.setattr(switchboard_routes, "create_switchboard", lambda *_, **__: item)
+    monkeypatch.setattr(
+        switchboard_routes,
+        "update_switchboard",
+        lambda *_, **kwargs: {**item, "status": kwargs.get("status", "MAINTENANCE")},
+    )
+    monkeypatch.setattr(switchboard_routes, "delete_switchboard", lambda *_: True)
+
+    page = client.get("/switchboards")
+    assert page.status_code == 200
+    assert "스마트 수배전반 등록 · 관리" in page.text
+    assert "SWB-A1-001" in page.text
+    assert "본관 1층 고압배전반 A-1" in page.text
+
+    edit_page = client.get("/switchboards?edit_id=100")
+    assert edit_page.status_code == 200
+    assert "수배전반 정보 수정 (SWB-A1-001)" in edit_page.text
+
+    list_res = client.get("/api/switchboards")
+    assert list_res.status_code == 200
+    assert list_res.json()["total"] == 1
+
+    detail_res = client.get("/api/switchboards/100")
+    assert detail_res.status_code == 200
+    assert detail_res.json()["panel_code"] == "SWB-A1-001"
+
+    create_res = client.post(
+        "/api/switchboards",
+        json={
+            "project_id": 2,
+            "panel_code": "SWB-A1-001",
+            "panel_name": "본관 1층 고압배전반 A-1",
+        },
+    )
+    assert create_res.status_code == 201
+    assert create_res.json()["id"] == 100
+
+    patch_res = client.patch("/api/switchboards/100", json={"status": "MAINTENANCE"})
+    assert patch_res.status_code == 200
+    assert patch_res.json()["status"] == "MAINTENANCE"
+
+    del_res = client.delete("/api/switchboards/100")
+    assert del_res.status_code == 204
+
+
+def _sample_telemetry_item() -> dict:
+    return {
+        "switchboard_id": 100,
+        "project_id": 2,
+        "project_code": "HSPT_AI1",
+        "project_name": "효성파워텍 스마트수배전반",
+        "panel_code": "SWB-A1-001",
+        "panel_name": "본관 1층 고압배전반 A-1",
+        "voltage": 22900.0,
+        "current_amp": 148.5,
+        "power_kw": 5420.0,
+        "energy_kwh": 12450.75,
+        "vibration_value": 0.42,
+        "vibration_changed": True,
+        "temperature_c": 42.3,
+        "status": "WARNING",
+        "sample_count": 5,
+        "measured_at": "2026-12-09T00:00:00",
+        "updated_at": "2026-12-09T00:00:01",
+    }
+
+
+def test_main_app_does_not_expose_raw_ingest_and_requires_auth_for_telemetry(client):
+    assert client.post("/ingest", json={}).status_code == 404
+    assert client.get("/api/telemetry").status_code == 401
+    assert client.get("/api/telemetry/100/history").status_code == 401
+    assert client.get("/telemetry", follow_redirects=False).status_code == 303
+
+
+def test_main_app_telemetry_api_and_page(client, monkeypatch):
+    _login_session(client, monkeypatch, user_id=6)
+    item = _sample_telemetry_item()
+    history_row = {
+        "id": 1,
+        "switchboard_id": 100,
+        "panel_code": "SWB-A1-001",
+        "avg_voltage": 22900.0,
+        "min_voltage": 22850.0,
+        "max_voltage": 22950.0,
+        "energy_kwh": 12450.75,
+        "max_vibration": 0.42,
+        "vibration_changed": True,
+        "avg_temperature_c": 42.3,
+        "status": "WARNING",
+        "sample_count": 5,
+        "window_start": "2026-12-09T00:00:00",
+        "window_end": "2026-12-09T00:00:10",
+    }
+
+    monkeypatch.setattr(telemetry_routes, "get_user_summary", lambda uid: _sample_user(uid))
+    monkeypatch.setattr(telemetry_routes, "list_managed_projects", lambda _: _sample_projects())
+    monkeypatch.setattr(telemetry_routes, "list_latest_telemetry", lambda *_, **__: [item])
+    monkeypatch.setattr(telemetry_routes, "list_telemetry_history", lambda *_, **__: [history_row])
+
+    page = client.get("/telemetry")
+    assert page.status_code == 200
+    assert "계측 데이터 모니터링" in page.text
+    assert "진동 변화 감지" in page.text
+    assert "12450.75 kWh" in page.text
+
+    api_res = client.get("/api/telemetry")
+    assert api_res.status_code == 200
+    assert api_res.json()["total"] == 1
+    assert api_res.json()["items"][0]["vibration_changed"] is True
+
+    hist_res = client.get("/api/telemetry/100/history")
+    assert hist_res.status_code == 200
+    assert hist_res.json()["total"] == 1
+
+
+def test_dedicated_collector_process_ingests_and_detects_vibration_change(monkeypatch):
+    monkeypatch.setattr(collector, "ensure_telemetry_tables", lambda: None)
+    connection = MagicMock()
+    cursor = connection.cursor.return_value.__enter__.return_value
+    cursor.fetchone.return_value = {"id": 100}
+    monkeypatch.setattr(collector, "get_db_connection", lambda: connection)
+
+    proc = collector.TelemetryProcessor()
+    monkeypatch.setattr(collector, "processor", proc)
+
+    with TestClient(collector.collector_app) as collector_client:
+        health = collector_client.get("/health")
+        assert health.status_code == 200
+        assert health.json()["service"] == "telemetry-collector"
+
+        first = collector_client.post(
+            "/ingest",
+            json={
+                "panel_code": "SWB-A1-001",
+                "voltage": 22900.0,
+                "energy_kwh": 12000.0,
+                "vibration_value": 0.10,
+                "temperature_c": 40.0,
+            },
+        )
+        assert first.status_code == 202
+        assert first.json()["processed"]["vibration_changed"] is False
+        assert first.json()["processed"]["status"] == "NORMAL"
+
+        second = collector_client.post(
+            "/ingest",
+            json={
+                "panel_code": "SWB-A1-001",
+                "voltage": 22890.0,
+                "energy_kwh": 12005.5,
+                "vibration_value": 0.45,
+                "temperature_c": 41.0,
+            },
+        )
+        assert second.status_code == 202
+        assert second.json()["processed"]["vibration_changed"] is True
+        assert second.json()["processed"]["status"] == "WARNING"
+
+        flush_res = collector_client.post("/flush")
+        assert flush_res.status_code == 200
+        assert flush_res.json()["flushed_windows"] == 1

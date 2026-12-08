@@ -63,6 +63,11 @@ SECTION_CONFIG: dict[str, dict[str, Any]] = {
 
 @router.get("/{section}")
 def view_section(request: Request, section: str) -> Response:
+    if section == "maintenance":
+        return RedirectResponse("/maintenance", status_code=303)
+    if section == "telemetry":
+        return RedirectResponse("/telemetry", status_code=303)
+
     user_no = request.session.get("user_no")
     if not isinstance(user_no, int):
         return RedirectResponse("/login", status_code=303)

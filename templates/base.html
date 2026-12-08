@@ -50,7 +50,11 @@
               <span class="nav-icon" aria-hidden="true">▤</span>
               <span>관리 목록 (대시보드)</span>
             </a>
-            <a class="nav-item {% if active_menu == 'telemetry' %}is-active{% endif %}" href="/views/telemetry">
+            <a class="nav-item {% if active_menu == 'switchboards' %}is-active{% endif %}" href="/switchboards">
+              <span class="nav-icon" aria-hidden="true">🏭</span>
+              <span>수배전반 등록 · 관리</span>
+            </a>
+            <a class="nav-item {% if active_menu == 'telemetry' %}is-active{% endif %}" href="/telemetry">
               <span class="nav-icon" aria-hidden="true">⚡</span>
               <span>계측 데이터</span>
             </a>
@@ -66,9 +70,9 @@
               <span class="nav-icon" aria-hidden="true">🔔</span>
               <span>이상 감지 · 경보</span>
             </a>
-            <a class="nav-item {% if active_menu == 'maintenance' %}is-active{% endif %}" href="/views/maintenance">
+            <a class="nav-item {% if active_menu == 'maintenance' %}is-active{% endif %}" href="/maintenance">
               <span class="nav-icon" aria-hidden="true">🛠</span>
-              <span>점검 · 이력</span>
+              <span>유지보수 관리</span>
             </a>
             <a class="nav-item {% if active_menu == 'settings' %}is-active{% endif %}" href="/views/settings">
               <span class="nav-icon" aria-hidden="true">⚙</span>

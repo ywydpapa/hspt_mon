@@ -810,3 +810,181 @@ html[data-menu-position="top"] .nav-footer {
     font-size: 12px;
   }
 }
+
+.maintenance-stack {
+  display: grid;
+  gap: 20px;
+}
+
+.maintenance-form {
+  display: grid;
+  gap: 14px;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
+}
+
+.form-field {
+  display: grid;
+  gap: 6px;
+}
+
+.form-field label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #25334b;
+}
+
+.form-field input,
+.form-field select,
+.form-field textarea,
+.filter-bar select {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #cbd3df;
+  border-radius: 8px;
+  background: #fff;
+  color: #172033;
+  font: inherit;
+  font-size: 14px;
+}
+
+.form-field input:focus,
+.form-field select:focus,
+.form-field textarea:focus {
+  border-color: #2457c5;
+  outline: 3px solid rgb(36 87 197 / 14%);
+}
+
+.form-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.primary-button {
+  padding: 10px 18px;
+  border: 0;
+  border-radius: 8px;
+  background: #2457c5;
+  color: #fff;
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.primary-button:hover {
+  background: #1948ac;
+}
+
+.filter-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.filter-bar select {
+  width: auto;
+  min-width: 150px;
+}
+
+.record-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mini-btn {
+  padding: 5px 10px;
+  border: 1px solid #cbd3df;
+  border-radius: 6px;
+  background: #fff;
+  color: #25334b;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mini-btn:hover {
+  background: #eef2f8;
+}
+
+.mini-btn-success {
+  border-color: #b7e2c8;
+  background: #e7f7ed;
+  color: #1d7a42;
+}
+
+.mini-btn-success:hover {
+  background: #d4f0df;
+}
+
+.mini-btn-danger {
+  border-color: #f3c4c0;
+  background: #fff0ef;
+  color: #a52b23;
+}
+
+.mini-btn-danger:hover {
+  background: #fde0de;
+}
+
+.badge-status.status-scheduled {
+  background: #fff6e5;
+  color: #9a6700;
+}
+
+.badge-status.status-completed,
+.badge-status.status-normal {
+  background: #e7f7ed;
+  color: #1d7a42;
+}
+
+.badge-status.status-warning,
+.badge-status.status-maintenance {
+  background: #fff6e5;
+  color: #9a6700;
+}
+
+.badge-status.status-fault {
+  background: #fff0ef;
+  color: #a52b23;
+}
+
+.badge-status.status-inactive {
+  background: #eef2f8;
+  color: #5b687d;
+}
+
+.search-input {
+  padding: 10px 12px;
+  border: 1px solid #cbd3df;
+  border-radius: 8px;
+  background: #fff;
+  color: #172033;
+  font: inherit;
+  font-size: 14px;
+  min-width: 180px;
+}
+
+.mini-btn {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+}
+
+@media (max-width: 640px) {
+  .filter-bar,
+  .filter-bar select,
+  .filter-bar input,
+  .filter-bar button,
+  .form-actions .primary-button {
+    width: 100%;
+  }
+}

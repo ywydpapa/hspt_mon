@@ -1,0 +1,306 @@
+{% extends "base.html" %}
+
+{% block title %}수배전반 등록 · 관리 | hspt_mon{% endblock %}
+{% block page_title %}스마트 수배전반 등록 · 관리{% endblock %}
+
+{% block content %}
+<div class="maintenance-stack">
+  <section class="card">
+    <div class="section-header">
+      <h2>등록 수배전반 현황</h2>
+      <div class="api-links">
+        <a class="api-link" href="/api/switchboards" target="_blank" rel="noopener">REST API (JSON)</a>
+        <a class="api-link" href="/docs#/switchboards" target="_blank" rel="noopener">API 문서</a>
+      </div>
+    </div>
+
+    {% if error_message %}
+    <p class="message" role="alert">{{ error_message }}</p>
+    {% endif %}
+
+    <div class="sample-grid">
+      <div class="metric-box">
+        <div class="metric-label">전체 등록</div>
+        <div class="metric-value">{{ summary.total }} 대</div>
+      </div>
+      <div class="metric-box">
+        <div class="metric-label">정상 가동 (NORMAL)</div>
+        <div class="metric-value">{{ summary.normal }} 대</div>
+      </div>
+      <div class="metric-box">
+        <div class="metric-label">주의 · 이상 (ALERT)</div>
+        <div class="metric-value">{{ summary.alert }} 대</div>
+      </div>
+      <div class="metric-box">
+        <div class="metric-label">점검중 (MAINTENANCE)</div>
+        <div class="metric-value">{{ summary.maintenance }} 대</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="switchboard-form-title">
+    <div class="section-header">
+      <h2 id="switchboard-form-title">
+        {% if editing_item %}
+          수배전반 정보 수정 ({{ editing_item.panel_code }})
+        {% else %}
+          새 스마트 수배전반 등록
+        {% endif %}
+      </h2>
+      {% if editing_item %}
+      <a class="api-link" href="/switchboards">수정 취소</a>
+      {% endif %}
+    </div>
+
+    {% if projects %}
+    <form
+      class="maintenance-form"
+      method="post"
+      action="{% if editing_item %}/switchboards/{{ editing_item.id }}/update{% else %}/switchboards{% endif %}"
+    >
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="form-grid">
+        {% if not editing_item %}
+        <div class="form-field">
+          <label for="project_id">소속 프로젝트</label>
+          <select id="project_id" name="project_id" required>
+            {% for project in projects %}
+            <option value="{{ project.id }}">[{{ project.code }}] {{ project.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="form-field">
+          <label for="panel_code">수배전반 관리코드</label>
+          <input
+            id="panel_code"
+            name="panel_code"
+            type="text"
+            maxlength="50"
+            placeholder="예: SWB-A1-001"
+            required
+          >
+        </div>
+        {% endif %}
+
+        <div class="form-field">
+          <label for="panel_name">수배전반명</label>
+          <input
+            id="panel_name"
+            name="panel_name"
+            type="text"
+            maxlength="150"
+            value="{{ editing_item.panel_name if editing_item else '' }}"
+            placeholder="예: 본관 1층 고압배전반 A-1"
+            required
+          >
+        </div>
+
+        <div class="form-field">
+          <label for="panel_type">유형</label>
+          <select id="panel_type" name="panel_type">
+            {% for ptype in panel_types %}
+            <option
+              value="{{ ptype }}"
+              {% if editing_item and editing_item.panel_type == ptype %}selected{% endif %}
+            >
+              {{ ptype }}
+            </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="form-field">
+          <label for="status">운전 상태</label>
+          <select id="status" name="status">
+            {% for st in switchboard_statuses %}
+            <option
+              value="{{ st }}"
+              {% if editing_item and editing_item.status == st %}selected{% endif %}
+            >
+              {{ st }}
+            </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="form-field">
+          <label for="rated_voltage">정격전압</label>
+          <input
+            id="rated_voltage"
+            name="rated_voltage"
+            type="text"
+            maxlength="40"
+            value="{{ editing_item.rated_voltage or '' if editing_item else '' }}"
+            placeholder="예: 22.9 kV / 380 V"
+          >
+        </div>
+
+        <div class="form-field">
+          <label for="rated_current">정격전류</label>
+          <input
+            id="rated_current"
+            name="rated_current"
+            type="text"
+            maxlength="40"
+            value="{{ editing_item.rated_current or '' if editing_item else '' }}"
+            placeholder="예: 630 A"
+          >
+        </div>
+
+        <div class="form-field">
+          <label for="manufacturer">제조사</label>
+          <input
+            id="manufacturer"
+            name="manufacturer"
+            type="text"
+            maxlength="100"
+            value="{{ editing_item.manufacturer or '' if editing_item else '' }}"
+            placeholder="예: 효성파워텍"
+          >
+        </div>
+
+        <div class="form-field">
+          <label for="installed_date">설치일</label>
+          <input
+            id="installed_date"
+            name="installed_date"
+            type="date"
+            value="{{ editing_item.installed_date or '' if editing_item else '' }}"
+          >
+        </div>
+
+        <div class="form-field">
+          <label for="location_name">설치 위치</label>
+          <input
+            id="location_name"
+            name="location_name"
+            type="text"
+            maxlength="150"
+            value="{{ editing_item.location_name or '' if editing_item else '' }}"
+            placeholder="예: 경기 안양 제1공장 전기실"
+          >
+        </div>
+
+        <div class="form-field">
+          <label for="latitude">위도 (선택)</label>
+          <input
+            id="latitude"
+            name="latitude"
+            type="text"
+            value="{{ editing_item.latitude if editing_item and editing_item.latitude is not none else '' }}"
+            placeholder="예: 37.3943"
+          >
+        </div>
+
+        <div class="form-field">
+          <label for="longitude">경도 (선택)</label>
+          <input
+            id="longitude"
+            name="longitude"
+            type="text"
+            value="{{ editing_item.longitude if editing_item and editing_item.longitude is not none else '' }}"
+            placeholder="예: 126.9568"
+          >
+        </div>
+      </div>
+
+      <div class="form-field">
+        <label for="notes">비고 · 상세 사양</label>
+        <textarea
+          id="notes"
+          name="notes"
+          rows="2"
+          placeholder="차단기 규격, 센서 연동 정보, 특이사항 등을 입력하세요."
+        >{{ editing_item.notes or '' if editing_item else '' }}</textarea>
+      </div>
+
+      <div class="form-actions">
+        <button class="primary-button" type="submit">
+          {% if editing_item %}수정 저장{% else %}수배전반 등록{% endif %}
+        </button>
+      </div>
+    </form>
+    {% else %}
+    <div class="empty-state">
+      <p>등록 가능한 관리 프로젝트가 없습니다.</p>
+    </div>
+    {% endif %}
+  </section>
+
+  <section class="card" aria-labelledby="switchboard-list-title">
+    <div class="section-header">
+      <h2 id="switchboard-list-title">등록된 수배전반 목록 ({{ switchboards | length }})</h2>
+      <form class="filter-bar" method="get" action="/switchboards">
+        <input
+          class="search-input"
+          type="search"
+          name="q"
+          value="{{ search_query }}"
+          placeholder="코드 · 이름 · 위치 검색"
+          aria-label="수배전반 검색"
+        >
+        <select name="project_id" aria-label="프로젝트 필터">
+          <option value="">전체 프로젝트</option>
+          {% for project in projects %}
+          <option value="{{ project.id }}" {% if selected_project_id == project.id %}selected{% endif %}>
+            [{{ project.code }}] {{ project.name }}
+          </option>
+          {% endfor %}
+        </select>
+        <select name="status" aria-label="상태 필터">
+          <option value="">전체 상태</option>
+          {% for st in switchboard_statuses %}
+          <option value="{{ st }}" {% if selected_status == st %}selected{% endif %}>{{ st }}</option>
+          {% endfor %}
+        </select>
+        <button class="secondary-button" type="submit">조회</button>
+      </form>
+    </div>
+
+    {% if switchboards %}
+    <ul class="project-list">
+      {% for item in switchboards %}
+      <li class="project-card">
+        <div class="project-top">
+          <div>
+            <span class="project-code">{{ item.panel_code }} · [{{ item.project_code }}] {{ item.project_name }}</span>
+            <h3 class="project-name">{{ item.panel_name }}</h3>
+          </div>
+          <div class="badges">
+            <span class="badge badge-role">{{ item.panel_type }}</span>
+            <span class="badge badge-status status-{{ item.status | lower }}">{{ item.status }}</span>
+          </div>
+        </div>
+
+        {% if item.notes %}
+        <p class="project-desc">{{ item.notes }}</p>
+        {% endif %}
+
+        <div class="project-meta">
+          <span>
+            정격: {{ item.rated_voltage or "-" }} / {{ item.rated_current or "-" }} ·
+            위치: {{ item.location_name or "미지정" }} ·
+            제조사: {{ item.manufacturer or "-" }} ·
+            설치일: {{ item.installed_date or "-" }}
+          </span>
+          <div class="record-actions">
+            <a class="mini-btn" href="/api/switchboards/{{ item.id }}" target="_blank" rel="noopener">JSON</a>
+            <a class="mini-btn" href="/switchboards?edit_id={{ item.id }}">수정</a>
+            <form class="inline-form" method="post" action="/switchboards/{{ item.id }}/delete">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button class="mini-btn mini-btn-danger" type="submit">삭제</button>
+            </form>
+          </div>
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <div class="empty-state">
+      <p>등록된 스마트 수배전반이 없습니다. 위 양식에서 첫 수배전반을 등록해 보세요.</p>
+    </div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

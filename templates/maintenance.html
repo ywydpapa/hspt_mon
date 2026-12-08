@@ -1,0 +1,186 @@
+{% extends "base.html" %}
+
+{% block title %}유지보수 관리 | hspt_mon{% endblock %}
+{% block page_title %}유지보수 관리{% endblock %}
+
+{% block content %}
+<div class="maintenance-stack">
+  <section class="card">
+    <div class="section-header">
+      <h2>유지보수 현황 요약</h2>
+      <div class="api-links">
+        <a class="api-link" href="/api/maintenance" target="_blank" rel="noopener">REST API (JSON)</a>
+        <a class="api-link" href="/docs#/maintenance" target="_blank" rel="noopener">API 문서</a>
+      </div>
+    </div>
+
+    {% if error_message %}
+    <p class="message" role="alert">{{ error_message }}</p>
+    {% endif %}
+
+    <div class="sample-grid">
+      <div class="metric-box">
+        <div class="metric-label">전체 유지보수</div>
+        <div class="metric-value">{{ summary.total }} 건</div>
+      </div>
+      <div class="metric-box">
+        <div class="metric-label">예정 (SCHEDULED)</div>
+        <div class="metric-value">{{ summary.scheduled }} 건</div>
+      </div>
+      <div class="metric-box">
+        <div class="metric-label">진행중 (IN_PROGRESS)</div>
+        <div class="metric-value">{{ summary.in_progress }} 건</div>
+      </div>
+      <div class="metric-box">
+        <div class="metric-label">완료 (COMPLETED)</div>
+        <div class="metric-value">{{ summary.completed }} 건</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="maintenance-form-title">
+    <div class="section-header">
+      <h2 id="maintenance-form-title">새 유지보수 등록</h2>
+    </div>
+    {% if projects %}
+    <form class="maintenance-form" method="post" action="/maintenance">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="form-grid">
+        <div class="form-field">
+          <label for="project_id">대상 수배전반 / 프로젝트</label>
+          <select id="project_id" name="project_id" required>
+            {% for project in projects %}
+            <option value="{{ project.id }}">[{{ project.code }}] {{ project.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="form-field">
+          <label for="title">점검 · 유지보수 제목</label>
+          <input id="title" name="title" type="text" maxlength="200" placeholder="예: 고압반 A-1 절연저항 정기점검" required>
+        </div>
+
+        <div class="form-field">
+          <label for="maintenance_type">유형</label>
+          <select id="maintenance_type" name="maintenance_type">
+            {% for mtype in maintenance_types %}
+            <option value="{{ mtype }}">{{ mtype }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="form-field">
+          <label for="status">상태</label>
+          <select id="status" name="status">
+            <option value="SCHEDULED">예정 (SCHEDULED)</option>
+            <option value="IN_PROGRESS">진행중 (IN_PROGRESS)</option>
+            <option value="COMPLETED">완료 (COMPLETED)</option>
+          </select>
+        </div>
+
+        <div class="form-field">
+          <label for="scheduled_date">예정일</label>
+          <input id="scheduled_date" name="scheduled_date" type="date">
+        </div>
+
+        <div class="form-field">
+          <label for="inspector_name">담당 점검자</label>
+          <input id="inspector_name" name="inspector_name" type="text" maxlength="100" value="{{ user.full_name if user else '' }}" placeholder="점검자 이름">
+        </div>
+      </div>
+
+      <div class="form-field">
+        <label for="notes">점검 내용 및 조치 메모</label>
+        <textarea id="notes" name="notes" rows="2" placeholder="점검 항목, 특이사항 또는 조치 내역을 입력하세요."></textarea>
+      </div>
+
+      <div class="form-actions">
+        <button class="primary-button" type="submit">유지보수 등록</button>
+      </div>
+    </form>
+    {% else %}
+    <div class="empty-state">
+      <p>등록 가능한 관리 프로젝트가 없습니다.</p>
+    </div>
+    {% endif %}
+  </section>
+
+  <section class="card" aria-labelledby="maintenance-list-title">
+    <div class="section-header">
+      <h2 id="maintenance-list-title">유지보수 이력 및 일정 ({{ records | length }})</h2>
+      <form class="filter-bar" method="get" action="/maintenance">
+        <select name="project_id" aria-label="프로젝트 필터">
+          <option value="">전체 프로젝트</option>
+          {% for project in projects %}
+          <option value="{{ project.id }}" {% if selected_project_id == project.id %}selected{% endif %}>
+            [{{ project.code }}] {{ project.name }}
+          </option>
+          {% endfor %}
+        </select>
+        <select name="status" aria-label="상태 필터">
+          <option value="">전체 상태</option>
+          <option value="SCHEDULED" {% if selected_status == "SCHEDULED" %}selected{% endif %}>예정</option>
+          <option value="IN_PROGRESS" {% if selected_status == "IN_PROGRESS" %}selected{% endif %}>진행중</option>
+          <option value="COMPLETED" {% if selected_status == "COMPLETED" %}selected{% endif %}>완료</option>
+        </select>
+        <button class="secondary-button" type="submit">필터 적용</button>
+      </form>
+    </div>
+
+    {% if records %}
+    <ul class="project-list">
+      {% for record in records %}
+      <li class="project-card">
+        <div class="project-top">
+          <div>
+            <span class="project-code">[{{ record.project_code }}] {{ record.project_name }}</span>
+            <h3 class="project-name">{{ record.title }}</h3>
+          </div>
+          <div class="badges">
+            <span class="badge badge-role">{{ record.maintenance_type }}</span>
+            <span class="badge badge-status status-{{ record.status | lower }}">{{ record.status }}</span>
+          </div>
+        </div>
+
+        {% if record.notes %}
+        <p class="project-desc">{{ record.notes }}</p>
+        {% endif %}
+
+        <div class="project-meta">
+          <span>
+            예정일: {{ record.scheduled_date or "-" }} ·
+            완료일: {{ record.completed_date or "-" }} ·
+            점검자: {{ record.inspector_name or "미지정" }}
+          </span>
+          <div class="record-actions">
+            {% if record.status != "IN_PROGRESS" %}
+            <form class="inline-form" method="post" action="/maintenance/{{ record.id }}/status">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="status" value="IN_PROGRESS">
+              <button class="mini-btn" type="submit">진행중</button>
+            </form>
+            {% endif %}
+            {% if record.status != "COMPLETED" %}
+            <form class="inline-form" method="post" action="/maintenance/{{ record.id }}/status">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="status" value="COMPLETED">
+              <button class="mini-btn mini-btn-success" type="submit">완료 처리</button>
+            </form>
+            {% endif %}
+            <form class="inline-form" method="post" action="/maintenance/{{ record.id }}/delete">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button class="mini-btn mini-btn-danger" type="submit">삭제</button>
+            </form>
+          </div>
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <div class="empty-state">
+      <p>등록된 유지보수 이력이 없습니다. 위 양식에서 새 일정을 등록해 보세요.</p>
+    </div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

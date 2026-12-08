@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+
+{% block title %}계측 데이터 | hspt_mon{% endblock %}
+{% block page_title %}계측 데이터 모니터링{% endblock %}
+
+{% block content %}
+<div class="maintenance-stack">
+  <section class="card">
+    <div class="section-header">
+      <h2>수집 · 정리 현황 요약</h2>
+      <div class="api-links">
+        <a class="api-link" href="/api/telemetry" target="_blank" rel="noopener">REST API (JSON)</a>
+        <a class="api-link" href="/docs#/telemetry" target="_blank" rel="noopener">API 문서</a>
+      </div>
+    </div>
+
+    <p class="welcome-banner">
+      원시 계측 데이터는 전용 수집 프로세스(<code>python -m app.collector</code>)가 수신·정리하여 저장하며, 메인 관리 웹은 정리된 결과만 조회해 제공합니다.
+    </p>
+
+    {% if error_message %}
+    <p class="message" role="alert">{{ error_message }}</p>
+    {% endif %}
+
+    <div class="sample-grid">
+      <div class="metric-box">
+        <div class="metric-label">수집 대상 수배전반</div>
+        <div class="metric-value">{{ summary.total }} 대</div>
+      </div>
+      <div class="metric-box">
+        <div class="metric-label">정상 운전</div>
+        <div class="metric-value">{{ summary.normal }} 대</div>
+      </div>
+      <div class="metric-box">
+        <div class="metric-label">진동 변화 감지</div>
+        <div class="metric-value">{{ summary.vibration_alerts }} 건</div>
+      </div>
+      <div class="metric-box">
+        <div class="metric-label">누적 전력량 합계</div>
+        <div class="metric-value">{{ summary.total_energy_kwh }} kWh</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="telemetry-list-title">
+    <div class="section-header">
+      <h2 id="telemetry-list-title">수배전반별 최신 계측 데이터 ({{ items | length }})</h2>
+      <form class="filter-bar" method="get" action="/telemetry">
+        <select name="project_id" aria-label="프로젝트 필터">
+          <option value="">전체 프로젝트</option>
+          {% for project in projects %}
+          <option value="{{ project.id }}" {% if selected_project_id == project.id %}selected{% endif %}>
+            [{{ project.code }}] {{ project.name }}
+          </option>
+          {% endfor %}
+        </select>
+        <button class="secondary-button" type="submit">조회</button>
+      </form>
+    </div>
+
+    {% if items %}
+    <ul class="project-list">
+      {% for item in items %}
+      <li class="project-card">
+        <div class="project-top">
+          <div>
+            <span class="project-code">{{ item.panel_code }} · [{{ item.project_code }}] {{ item.project_name }}</span>
+            <h3 class="project-name">{{ item.panel_name or item.panel_code }}</h3>
+          </div>
+          <div class="badges">
+            {% if item.vibration_changed %}
+            <span class="badge badge-status status-fault">진동 변화 감지</span>
+            {% else %}
+            <span class="badge badge-status status-normal">진동 안정</span>
+            {% endif %}
+            <span class="badge badge-status status-{{ item.status | lower }}">{{ item.status }}</span>
+          </div>
+        </div>
+
+        <div class="sample-grid">
+          <div class="metric-box">
+            <div class="metric-label">전압</div>
+            <div class="metric-value">{{ item.voltage }} V</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">전력량</div>
+            <div class="metric-value">{{ item.energy_kwh }} kWh</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">진동 값</div>
+            <div class="metric-value">{{ item.vibration_value }}</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">온도</div>
+            <div class="metric-value">{{ item.temperature_c if item.temperature_c is not none else "-" }} °C</div>
+          </div>
+        </div>
+
+        <div class="project-meta">
+          <span>
+            측정 시각: {{ item.measured_at }} ·
+            집계 샘플: {{ item.sample_count }}건
+          </span>
+          <a class="detail-link" href="/api/telemetry/{{ item.switchboard_id }}/history" target="_blank" rel="noopener">집계 이력 JSON</a>
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <div class="empty-state">
+      <p>아직 수집·정리된 계측 데이터가 없습니다. 전용 수집 프로세스(<code>python -m app.collector</code>)로 데이터를 전송해 주세요.</p>
+    </div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

@@ -49,6 +49,20 @@ uvicorn app.main:app --reload
 Open `http://127.0.0.1:8000` for the login page, or
 `http://127.0.0.1:8000/docs` for the API documentation.
 
+### Dedicated Telemetry Collector Process
+
+Raw switchboard telemetry (voltage, energy, vibration changes, temperature) is
+collected and aggregated by a separate process rather than the main web app:
+
+```powershell
+python -m app.collector --port 8001
+```
+
+Devices/gateways send raw measurements to `http://127.0.0.1:8001/ingest` (or
+`/ingest/batch`). The collector detects vibration changes, aggregates window
+summaries into MariaDB, and the main web app serves the organized results via
+`/telemetry` and `/api/telemetry`.
+
 The root page redirects to `/login`. Login accepts a username or email from the
 `users` table and verifies `hashed_password` with bcrypt, matching the
 authentication logic in `G:\\Github\\hspt_smon`. Inactive accounts are denied.
