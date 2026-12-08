@@ -1,0 +1,10 @@
+fastapi
+uvicorn[standard]
+httpx
+pytest
+PyMySQL
+bcrypt
+python-dotenv
+Jinja2
+python-multipart
+itsdangerous

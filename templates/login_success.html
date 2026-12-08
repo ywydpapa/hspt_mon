@@ -1,0 +1,265 @@
+{% extends "base.html" %}
+
+{% block title %}관리 목록 | hspt_mon{% endblock %}
+{% block page_title %}로그인 성공{% endblock %}
+
+{% block head_extra %}
+<link
+  rel="stylesheet"
+  href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+  crossorigin=""
+>
+{% endblock %}
+
+{% block content %}
+<section class="card" aria-labelledby="managed-list-title">
+  <p class="welcome-banner">
+    {% if user %}
+      <strong>{{ user.full_name }}</strong> ({{ user.username }})님, 로그인에 성공했습니다.
+    {% else %}
+      로그인에 성공했습니다.
+    {% endif %}
+  </p>
+
+  {% if error_message %}
+  <p class="message" role="alert">{{ error_message }}</p>
+  {% endif %}
+
+  <div class="section-header">
+    <h2 id="managed-list-title">관리 중인 수배전반 / 프로젝트 목록 ({{ projects | length }})</h2>
+    <div class="header-controls">
+      <div class="view-switcher" role="group" aria-label="관리 목록 보기 방식">
+        <button type="button" class="view-btn is-active" data-view-mode="list">목록으로 보기</button>
+        <button type="button" class="view-btn" data-view-mode="map">지도로 보기</button>
+      </div>
+      <div class="api-links">
+        <a class="api-link" href="/api/projects" target="_blank" rel="noopener">REST API (JSON)</a>
+        <a class="api-link" href="/docs" target="_blank" rel="noopener">API 문서</a>
+      </div>
+    </div>
+  </div>
+
+  {% if projects %}
+  <div id="projects-list-view">
+    <ul class="project-list">
+      {% for project in projects %}
+      <li class="project-card">
+        <div class="project-top">
+          <div>
+            <span class="project-code">{{ project.code }}</span>
+            <h3 class="project-name">{{ project.name }}</h3>
+          </div>
+          <div class="badges">
+            <span class="badge badge-role">{{ project.role }}</span>
+            <span class="badge badge-status status-{{ project.status | lower }}">{{ project.status }}</span>
+          </div>
+        </div>
+        {% if project.description %}
+        <p class="project-desc">{{ project.description }}</p>
+        {% endif %}
+        <div class="project-meta">
+          <span>
+            위치: {{ project.location_name or "미지정" }} ·
+            기간:
+            {% if project.start_date or project.end_date %}
+              {{ project.start_date or "-" }} ~ {{ project.end_date or "-" }}
+            {% else %}
+              미지정
+            {% endif %}
+          </span>
+          <a class="detail-link" href="/api/projects/{{ project.id }}" target="_blank" rel="noopener">JSON 상세</a>
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+
+  <div id="projects-map-view" class="map-view-wrap" hidden>
+    <div class="map-layout">
+      <div id="projects-map" class="projects-map" aria-label="관리 대상 지도"></div>
+      <aside class="map-sidebar" aria-label="지도 선택 항목">
+        <h3 class="map-sidebar-title">현장 목록 ({{ projects | length }})</h3>
+        <ul class="map-item-list">
+          {% for project in projects %}
+          <li>
+            <button
+              type="button"
+              class="map-item-btn"
+              data-project-id="{{ project.id }}"
+            >
+              <span class="map-item-code">{{ project.code }}</span>
+              <strong class="map-item-name">{{ project.name }}</strong>
+              <span class="map-item-loc">{{ project.location_name or "위치 정보" }}</span>
+            </button>
+          </li>
+          {% endfor %}
+        </ul>
+      </aside>
+    </div>
+    <p class="map-note">※ 현재 위치 좌표는 샘플 좌표로 표시됩니다. 마커 또는 우측 항목을 클릭하면 상세 정보를 확인할 수 있습니다.</p>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <p>현재 관리 중이거나 배정된 항목이 없습니다.</p>
+  </div>
+  {% endif %}
+</section>
+
+{% if projects %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script>
+  (function () {
+    var projectsData = {{ projects | tojson }};
+    var listView = document.getElementById("projects-list-view");
+    var mapView = document.getElementById("projects-map-view");
+    var viewButtons = document.querySelectorAll("[data-view-mode]");
+    var mapContainer = document.getElementById("projects-map");
+    var mapInstance = null;
+    var markersById = {};
+
+    function escapeHtml(text) {
+      var div = document.createElement("div");
+      div.textContent = text == null ? "" : String(text);
+      return div.innerHTML;
+    }
+
+    function renderFallbackMap() {
+      if (!mapContainer) return;
+      var minLat = 34.0, maxLat = 38.6;
+      var minLng = 125.8, maxLng = 129.8;
+      var width = 640, height = 420;
+
+      var pointsHtml = projectsData.map(function (p) {
+        var lat = typeof p.latitude === "number" ? p.latitude : 37.5;
+        var lng = typeof p.longitude === "number" ? p.longitude : 127.0;
+        var x = ((lng - minLng) / (maxLng - minLng)) * (width - 100) + 50;
+        var y = height - (((lat - minLat) / (maxLat - minLat)) * (height - 80) + 40);
+        return (
+          '<g class="svg-marker" data-project-id="' + p.id + '" style="cursor:pointer">' +
+            '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="9" fill="#2457c5" stroke="#fff" stroke-width="2.5"></circle>' +
+            '<text x="' + (x + 13).toFixed(1) + '" y="' + (y + 4).toFixed(1) + '" font-size="12" font-weight="600" fill="#172033">' +
+              escapeHtml(p.name) +
+            "</text>" +
+          "</g>"
+        );
+      }).join("");
+
+      mapContainer.innerHTML =
+        '<div class="svg-map-fallback">' +
+          '<svg viewBox="0 0 ' + width + ' ' + height + '" width="100%" height="100%" role="img" aria-label="관리 대상 위치 지도">' +
+            '<rect width="' + width + '" height="' + height + '" rx="12" fill="#eef4fc"></rect>' +
+            '<path d="M235 45 L335 40 L375 95 L410 190 L435 280 L385 355 L315 365 L245 385 L190 345 L180 250 L155 160 L195 90 Z" fill="#dce8f8" stroke="#9bb8e6" stroke-width="2"></path>' +
+            pointsHtml +
+          "</svg>" +
+          '<div id="svg-map-popup" class="svg-map-popup" hidden></div>' +
+        "</div>";
+
+      var popup = document.getElementById("svg-map-popup");
+      mapContainer.querySelectorAll(".svg-marker").forEach(function (el) {
+        el.addEventListener("click", function () {
+          var id = Number(el.getAttribute("data-project-id"));
+          var item = projectsData.find(function (p) { return p.id === id; });
+          if (!item || !popup) return;
+          popup.innerHTML =
+            "<strong>" + escapeHtml(item.name) + "</strong> (" + escapeHtml(item.code) + ")<br>" +
+            "<span>역할: " + escapeHtml(item.role) + " · 상태: " + escapeHtml(item.status) + "</span><br>" +
+            "<span>위치: " + escapeHtml(item.location_name || "-") + "</span>";
+          popup.hidden = false;
+        });
+      });
+    }
+
+    function initMap() {
+      if (mapInstance || !mapContainer) return;
+
+      if (typeof window.L === "undefined") {
+        mapInstance = "fallback";
+        renderFallbackMap();
+        return;
+      }
+
+      mapInstance = L.map(mapContainer);
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        attribution: "&copy; OpenStreetMap contributors",
+        maxZoom: 18
+      }).addTo(mapInstance);
+
+      var bounds = [];
+      projectsData.forEach(function (project) {
+        var lat = typeof project.latitude === "number" ? project.latitude : 37.5665;
+        var lng = typeof project.longitude === "number" ? project.longitude : 126.978;
+        bounds.push([lat, lng]);
+
+        var popupHtml =
+          '<div class="map-popup">' +
+            '<div class="map-popup-code">' + escapeHtml(project.code) + "</div>" +
+            '<strong class="map-popup-title">' + escapeHtml(project.name) + "</strong>" +
+            '<div class="map-popup-meta">역할: ' + escapeHtml(project.role) + " · 상태: " + escapeHtml(project.status) + "</div>" +
+            '<div class="map-popup-meta">위치: ' + escapeHtml(project.location_name || "-") + "</div>" +
+            '<a class="detail-link" href="/api/projects/' + project.id + '" target="_blank" rel="noopener">JSON 상세 보기</a>' +
+          "</div>";
+
+        var marker = L.marker([lat, lng]).addTo(mapInstance).bindPopup(popupHtml);
+        markersById[project.id] = marker;
+      });
+
+      if (bounds.length === 1) {
+        mapInstance.setView(bounds[0], 13);
+      } else if (bounds.length > 1) {
+        mapInstance.fitBounds(bounds, { padding: [45, 45] });
+      } else {
+        mapInstance.setView([36.5, 127.8], 7);
+      }
+    }
+
+    function setViewMode(mode) {
+      var normalized = mode === "map" ? "map" : "list";
+      localStorage.setItem("hspt_projects_view_mode", normalized);
+
+      viewButtons.forEach(function (btn) {
+        btn.classList.toggle("is-active", btn.getAttribute("data-view-mode") === normalized);
+      });
+
+      if (listView) listView.hidden = normalized !== "list";
+      if (mapView) mapView.hidden = normalized !== "map";
+
+      if (normalized === "map") {
+        initMap();
+        if (mapInstance && mapInstance !== "fallback") {
+          setTimeout(function () {
+            mapInstance.invalidateSize();
+          }, 50);
+        }
+      }
+    }
+
+    document.querySelectorAll(".map-item-btn").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var id = Number(btn.getAttribute("data-project-id"));
+        var marker = markersById[id];
+        if (marker && mapInstance && mapInstance !== "fallback") {
+          mapInstance.setView(marker.getLatLng(), 13, { animate: true });
+          marker.openPopup();
+        } else if (mapInstance === "fallback") {
+          var svgMarker = mapContainer.querySelector('.svg-marker[data-project-id="' + id + '"]');
+          if (svgMarker) svgMarker.dispatchEvent(new Event("click"));
+        }
+      });
+    });
+
+    viewButtons.forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        setViewMode(btn.getAttribute("data-view-mode"));
+      });
+    });
+
+    var params = new URLSearchParams(window.location.search);
+    var queryView = params.get("view");
+    var initialMode = (queryView === "list" || queryView === "map")
+      ? queryView
+      : (localStorage.getItem("hspt_projects_view_mode") || "list");
+    setViewMode(initialMode);
+  })();
+</script>
+{% endif %}
+{% endblock %}

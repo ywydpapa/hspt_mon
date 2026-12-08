@@ -1,0 +1,303 @@
+:root {
+  color-scheme: light;
+  font-family: "Segoe UI", "Malgun Gothic", sans-serif;
+  color: #172033;
+  background: #f3f6fb;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  display: grid;
+  min-height: 100vh;
+  margin: 0;
+  padding: 24px;
+  place-items: center;
+}
+
+.panel {
+  width: min(100%, 400px);
+  padding: 40px;
+  border: 1px solid #e3e8f0;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 16px 48px rgb(34 52 84 / 9%);
+}
+
+.eyebrow {
+  margin: 0 0 12px;
+  color: #3867d6;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
+h1 {
+  margin: 0;
+  font-size: 28px;
+}
+
+.description {
+  margin: 10px 0 28px;
+  color: #687386;
+}
+
+form {
+  display: grid;
+  gap: 12px;
+}
+
+label {
+  margin-top: 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+input:not([type="hidden"]) {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid #cbd3df;
+  border-radius: 8px;
+  font: inherit;
+}
+
+input:focus {
+  border-color: #3867d6;
+  outline: 3px solid rgb(56 103 214 / 15%);
+}
+
+button {
+  margin-top: 12px;
+  padding: 13px 16px;
+  border: 0;
+  border-radius: 8px;
+  background: #2457c5;
+  color: #fff;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+}
+
+button:hover {
+  background: #1948ac;
+}
+
+.message {
+  margin: -12px 0 20px;
+  padding: 12px;
+  border-radius: 8px;
+  background: #fff0ef;
+  color: #a52b23;
+  font-size: 14px;
+}
+
+.success-mark {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  margin-bottom: 20px;
+  place-items: center;
+  border-radius: 50%;
+  background: #e7f7ed;
+  color: #218348;
+  font-size: 28px;
+}
+
+.secondary-button {
+  background: #eef2f8;
+  color: #25334b;
+}
+
+.secondary-button:hover {
+  background: #e0e7f1;
+}
+
+.panel-wide {
+  width: min(100%, 820px);
+}
+
+.header-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  border-bottom: 1px solid #e7ecf4;
+  padding-bottom: 20px;
+  margin-bottom: 24px;
+}
+
+.header-row .description {
+  margin-bottom: 0;
+}
+
+.inline-form {
+  display: block;
+}
+
+.logout-button {
+  margin-top: 0;
+  padding: 10px 16px;
+  white-space: nowrap;
+}
+
+.department-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #eef2f8;
+  color: #3a4a63;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.section-header h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.api-links {
+  display: flex;
+  gap: 10px;
+}
+
+.api-link,
+.detail-link {
+  color: #2457c5;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.api-link:hover,
+.detail-link:hover {
+  text-decoration: underline;
+}
+
+.project-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 14px;
+}
+
+.project-card {
+  padding: 18px 20px;
+  border: 1px solid #e1e7f0;
+  border-radius: 12px;
+  background: #fafcff;
+}
+
+.project-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.project-code {
+  display: inline-block;
+  margin-bottom: 4px;
+  color: #5b687d;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.project-name {
+  margin: 0;
+  font-size: 17px;
+  color: #172033;
+}
+
+.badges {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.badge {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.badge-role {
+  background: #e8effd;
+  color: #2457c5;
+}
+
+.badge-status {
+  background: #eef2f8;
+  color: #334155;
+}
+
+.badge-status.status-in_progress {
+  background: #e7f7ed;
+  color: #1d7a42;
+}
+
+.badge-status.status-planning {
+  background: #fff6e5;
+  color: #9a6700;
+}
+
+.project-desc {
+  margin: 10px 0 0;
+  color: #4b576b;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.project-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid #edf1f7;
+  color: #687386;
+  font-size: 13px;
+}
+
+.empty-state {
+  padding: 32px 20px;
+  border: 1px dashed #cbd3df;
+  border-radius: 12px;
+  text-align: center;
+  color: #687386;
+}
+
+@media (max-width: 640px) {
+  .header-row,
+  .project-top {
+    flex-direction: column;
+  }
+}
+
+@media (max-width: 480px) {
+  body {
+    padding: 16px;
+  }
+
+  .panel {
+    padding: 24px 20px;
+  }
+
+  h1 {
+    font-size: 24px;
+  }
+}

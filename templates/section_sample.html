@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+
+{% block title %}{{ section.title }} | hspt_mon{% endblock %}
+{% block page_title %}{{ section.title }}{% endblock %}
+
+{% block content %}
+<section class="card">
+  <div class="section-header">
+    <h2>{{ section.title }} (메뉴 샘플)</h2>
+    <div class="api-links">
+      <a class="api-link" href="/login/success">관리 목록으로</a>
+    </div>
+  </div>
+  <p class="welcome-banner">{{ section.description }}</p>
+
+  <div class="sample-grid">
+    {% for card in section.cards %}
+    <div class="metric-box">
+      <div class="metric-label">{{ card.label }}</div>
+      <div class="metric-value">{{ card.value }}</div>
+      <div class="metric-note">{{ card.note }}</div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

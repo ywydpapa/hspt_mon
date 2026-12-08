@@ -1,0 +1,62 @@
+# hspt_mon
+
+Minimal FastAPI project.
+
+## Project structure
+
+```text
+app/
+  api/
+    routes/
+      auth.py
+      health.py
+      root.py
+    router.py
+  auth.py
+  database.py
+  main.py
+  settings.py
+static/
+  login.css
+templates/
+  login.html
+  login_success.html
+tests/
+  conftest.py
+  test_main.py
+main.py
+requirements.txt
+```
+
+## Run locally
+
+Set `SESSION_SECRET_KEY` in `.env` to a random secret before starting the app.
+For local development, create one with:
+
+```powershell
+python -c "import secrets; print(secrets.token_urlsafe(32))"
+```
+
+Set `SESSION_HTTPS_ONLY=true` when serving the app over HTTPS in production.
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+uvicorn app.main:app --reload
+```
+
+Open `http://127.0.0.1:8000` for the login page, or
+`http://127.0.0.1:8000/docs` for the API documentation.
+
+The root page redirects to `/login`. Login accepts a username or email from the
+`users` table and verifies `hashed_password` with bcrypt, matching the
+authentication logic in `G:\\Github\\hspt_smon`. Inactive accounts are denied.
+A successful login opens `/login/success`; unauthenticated requests to that
+page return to the login form.
+
+Run the tests with:
+
+```powershell
+pytest
+```

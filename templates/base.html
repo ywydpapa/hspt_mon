@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}스마트 수배전반 관리 시스템 | hspt_mon{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', path='/dashboard.css') }}">
+    {% block head_extra %}{% endblock %}
+    <script>
+      (function () {
+        var params = new URLSearchParams(window.location.search);
+        var queryPos = params.get("menu");
+        var saved = queryPos === "top" || queryPos === "left"
+          ? queryPos
+          : (localStorage.getItem("hspt_menu_position") || "left");
+        if (queryPos === "top" || queryPos === "left") {
+          localStorage.setItem("hspt_menu_position", saved);
+        }
+        document.documentElement.setAttribute("data-menu-position", saved);
+      })();
+    </script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside id="app-nav" class="app-nav" aria-label="주 메뉴">
+        <div class="nav-header-row">
+          <div class="nav-brand">
+            <span class="brand-badge">HSPT</span>
+            <div class="brand-text">
+              <strong>스마트 수배전반</strong>
+              <span>상태 모니터링 시스템</span>
+            </div>
+          </div>
+          <button
+            type="button"
+            id="mobile-menu-toggle"
+            class="mobile-menu-toggle"
+            aria-expanded="false"
+            aria-controls="nav-collapsible"
+          >
+            메뉴
+          </button>
+        </div>
+
+        <div id="nav-collapsible" class="nav-collapsible">
+          <nav class="nav-groups">
+          <div class="nav-group">
+            <p class="nav-group-title">모니터링</p>
+            <a class="nav-item {% if active_menu == 'dashboard' %}is-active{% endif %}" href="/login/success">
+              <span class="nav-icon" aria-hidden="true">▤</span>
+              <span>관리 목록 (대시보드)</span>
+            </a>
+            <a class="nav-item {% if active_menu == 'telemetry' %}is-active{% endif %}" href="/views/telemetry">
+              <span class="nav-icon" aria-hidden="true">⚡</span>
+              <span>계측 데이터</span>
+            </a>
+            <a class="nav-item {% if active_menu == 'sensors' %}is-active{% endif %}" href="/views/sensors">
+              <span class="nav-icon" aria-hidden="true">🌡</span>
+              <span>온도 · 부분방전</span>
+            </a>
+          </div>
+
+          <div class="nav-group">
+            <p class="nav-group-title">운영 관리</p>
+            <a class="nav-item {% if active_menu == 'alarms' %}is-active{% endif %}" href="/views/alarms">
+              <span class="nav-icon" aria-hidden="true">🔔</span>
+              <span>이상 감지 · 경보</span>
+            </a>
+            <a class="nav-item {% if active_menu == 'maintenance' %}is-active{% endif %}" href="/views/maintenance">
+              <span class="nav-icon" aria-hidden="true">🛠</span>
+              <span>점검 · 이력</span>
+            </a>
+            <a class="nav-item {% if active_menu == 'settings' %}is-active{% endif %}" href="/views/settings">
+              <span class="nav-icon" aria-hidden="true">⚙</span>
+              <span>임계치 · 설정</span>
+            </a>
+          </div>
+
+          <div class="nav-group">
+            <p class="nav-group-title">REST API</p>
+            <a class="nav-item" href="/api/projects" target="_blank" rel="noopener">
+              <span class="nav-icon" aria-hidden="true">{}</span>
+              <span>프로젝트 JSON</span>
+            </a>
+            <a class="nav-item" href="/docs" target="_blank" rel="noopener">
+              <span class="nav-icon" aria-hidden="true">📄</span>
+              <span>Swagger API 문서</span>
+            </a>
+          </div>
+        </nav>
+
+        <div class="nav-footer">
+          <div class="layout-switcher" role="group" aria-label="메뉴 위치 선택">
+            <span class="switcher-label">메뉴 위치</span>
+            <div class="switcher-buttons">
+              <button type="button" class="switch-btn" data-set-menu="left">왼쪽</button>
+              <button type="button" class="switch-btn" data-set-menu="top">상단</button>
+            </div>
+          </div>
+        </div>
+        </div>
+      </aside>
+
+      <div class="app-main-wrap">
+        <header class="topbar">
+          <div class="topbar-title">
+            <p class="eyebrow">HSPT MONITORING</p>
+            <h1>{% block page_title %}로그인 성공{% endblock %}</h1>
+          </div>
+          <div class="topbar-actions">
+            {% if user %}
+            <div class="user-pill">
+              <strong>{{ user.full_name }}</strong>
+              <span>({{ user.username }})</span>
+              {% if user.department %}
+              <span class="department-tag">{{ user.department }}</span>
+              {% endif %}
+            </div>
+            {% endif %}
+            <form class="inline-form" method="post" action="/logout">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button class="secondary-button logout-button" type="submit">로그아웃</button>
+            </form>
+          </div>
+        </header>
+
+        <main class="app-content">
+          {% block content %}{% endblock %}
+        </main>
+      </div>
+    </div>
+
+    <script>
+      (function () {
+        var root = document.documentElement;
+        var buttons = document.querySelectorAll("[data-set-menu]");
+
+        function applyMenuPosition(pos) {
+          root.setAttribute("data-menu-position", pos);
+          localStorage.setItem("hspt_menu_position", pos);
+          buttons.forEach(function (btn) {
+            btn.classList.toggle("is-selected", btn.getAttribute("data-set-menu") === pos);
+          });
+        }
+
+        var current = root.getAttribute("data-menu-position") || "left";
+        applyMenuPosition(current);
+
+        buttons.forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            applyMenuPosition(btn.getAttribute("data-set-menu"));
+          });
+        });
+
+        var mobileToggle = document.getElementById("mobile-menu-toggle");
+        var appNav = document.getElementById("app-nav");
+        if (mobileToggle && appNav) {
+          mobileToggle.addEventListener("click", function () {
+            var isOpen = appNav.classList.toggle("is-mobile-open");
+            mobileToggle.setAttribute("aria-expanded", isOpen ? "true" : "false");
+          });
+        }
+      })();
+    </script>
+  </body>
+</html>
