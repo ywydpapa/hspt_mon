@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 
 from app.api.routes.auth import _csrf_token
 from app.projects import get_user_summary, list_managed_projects
-from app.settings import BASE_DIR
+from app.settings import BASE_DIR, GOOGLE_MAPS_API_KEY
 from app.switchboards import (
     VALID_PANEL_TYPES,
     VALID_SWITCHBOARD_STATUSES,
@@ -296,6 +296,7 @@ def switchboards_page(
             "search_query": q or "",
             "panel_types": VALID_PANEL_TYPES,
             "switchboard_statuses": VALID_SWITCHBOARD_STATUSES,
+            "google_maps_api_key": GOOGLE_MAPS_API_KEY,
             "error_message": error_message,
         },
     )

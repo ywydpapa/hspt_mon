@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 
 from app import auth, collector, projects as project_service, users as user_service
 from app.api.routes import auth as auth_routes
+from app.api.routes import geocode as geocode_routes
 from app.api.routes import maintenance as maintenance_routes
 from app.api.routes import projects as project_routes
 from app.api.routes import switchboards as switchboard_routes
@@ -724,3 +725,35 @@ def test_users_api_and_page_register_and_assign_projects(client, monkeypatch):
     active_res = client.patch("/api/users/21/active", json={"is_active": False})
     assert active_res.status_code == 200
     assert active_res.json()["is_active"] is False
+
+
+def test_geocode_endpoint_and_address_search_forms(client, monkeypatch):
+    assert client.get("/api/geocode?q=서울").status_code == 401
+
+    _login_session(client, monkeypatch, user_id=6)
+    monkeypatch.setattr(
+        geocode_routes,
+        "search_address_candidates",
+        lambda q: {
+            "provider": "google",
+            "items": [
+                {
+                    "display_name": "대한민국 경기도 안양시 동안구",
+                    "latitude": 37.3943,
+                    "longitude": 126.9568,
+                }
+            ],
+        },
+    )
+
+    res = client.get("/api/geocode?q=안양시")
+    assert res.status_code == 200
+    assert res.json()["items"][0]["latitude"] == 37.3943
+
+    monkeypatch.setattr(auth_routes, "get_user_summary", lambda uid: _sample_user(uid))
+    monkeypatch.setattr(auth_routes, "list_managed_projects", lambda _: _sample_projects())
+    dash = client.get("/login/success")
+    assert dash.status_code == 200
+    assert "주소 검색" in dash.text
+    assert 'id="project-address-search-btn"' in dash.text
+    assert "위도 (선택)" not in dash.text

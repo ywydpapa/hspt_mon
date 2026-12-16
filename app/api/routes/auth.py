@@ -15,7 +15,7 @@ from app.projects import (
     get_user_summary,
     list_managed_projects,
 )
-from app.settings import BASE_DIR
+from app.settings import BASE_DIR, GOOGLE_MAPS_API_KEY
 
 router = APIRouter()
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
@@ -134,6 +134,7 @@ def login_success(
             "projects": projects,
             "editing_project": editing_project,
             "project_statuses": VALID_MON_PROJECT_STATUSES,
+            "google_maps_api_key": GOOGLE_MAPS_API_KEY,
             "error_message": error_message,
             "active_menu": "dashboard",
         },

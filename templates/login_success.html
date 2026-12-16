@@ -170,50 +170,6 @@
         </div>
 
         <div class="form-field">
-          <label for="location_name">현장 위치</label>
-          <input
-            id="location_name"
-            name="location_name"
-            type="text"
-            maxlength="150"
-            value="{{ editing_project.location_name or '' if editing_project else '' }}"
-            placeholder="예: 경기 안양 제1공장"
-          >
-        </div>
-
-        <div class="form-field">
-          <label for="latitude">위도 (선택)</label>
-          <input
-            id="latitude"
-            name="latitude"
-            type="text"
-            value="{{ editing_project.latitude if editing_project and editing_project.latitude is not none else '' }}"
-            placeholder="예: 37.3943"
-          >
-        </div>
-
-        <div class="form-field">
-          <label for="longitude">경도 (선택)</label>
-          <input
-            id="longitude"
-            name="longitude"
-            type="text"
-            value="{{ editing_project.longitude if editing_project and editing_project.longitude is not none else '' }}"
-            placeholder="예: 126.9568"
-          >
-        </div>
-
-        <div class="form-field">
-          <label for="start_date">시작일</label>
-          <input
-            id="start_date"
-            name="start_date"
-            type="date"
-            value="{{ editing_project.start_date or '' if editing_project else '' }}"
-          >
-        </div>
-
-        <div class="form-field">
           <label for="end_date">종료일</label>
           <input
             id="end_date"
@@ -222,6 +178,39 @@
             value="{{ editing_project.end_date or '' if editing_project else '' }}"
           >
         </div>
+      </div>
+
+      <div class="form-field location-picker-box">
+        <label for="location_name">현장 주소 검색 (구글맵 / 지도 지정)</label>
+        <input
+          type="hidden"
+          id="latitude"
+          name="latitude"
+          value="{{ editing_project.latitude if editing_project and editing_project.latitude is not none else '' }}"
+        >
+        <input
+          type="hidden"
+          id="longitude"
+          name="longitude"
+          value="{{ editing_project.longitude if editing_project and editing_project.longitude is not none else '' }}"
+        >
+        <div class="location-search-row">
+          <input
+            id="location_name"
+            name="location_name"
+            type="text"
+            maxlength="150"
+            value="{{ editing_project.location_name or '' if editing_project else '' }}"
+            placeholder="주소나 건물명을 입력한 뒤 [주소 검색]을 눌러 주세요 (예: 안양시 동안구)"
+          >
+          <button type="button" id="project-address-search-btn" class="secondary-button">주소 검색</button>
+          <a id="project-google-maps-link" class="mini-btn" href="https://www.google.com/maps" target="_blank" rel="noopener">구글맵 보기</a>
+        </div>
+        <div id="project-address-results" class="picker-results" hidden></div>
+        <div class="location-status-row">
+          <span id="project-location-status">주소를 검색하거나 지도에서 위치를 클릭해 주세요.</span>
+        </div>
+        <div id="project-picker-map" class="picker-map" hidden></div>
       </div>
 
       <div class="form-field">
@@ -243,8 +232,24 @@
   </section>
 </div>
 
-{% if projects %}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+{% if google_maps_api_key %}
+<script src="https://maps.googleapis.com/maps/api/js?key={{ google_maps_api_key }}&libraries=places&language=ko"></script>
+{% endif %}
+<script src="{{ url_for('static', path='/location_picker.js') }}"></script>
+<script>
+  window.initHsptLocationPicker({
+    addressInputId: "location_name",
+    latInputId: "latitude",
+    lngInputId: "longitude",
+    searchBtnId: "project-address-search-btn",
+    resultsBoxId: "project-address-results",
+    statusId: "project-location-status",
+    mapElId: "project-picker-map",
+    googleLinkId: "project-google-maps-link"
+  });
+</script>
+{% if projects %}
 <script>
   (function () {
     var projectsData = {{ projects | tojson }};

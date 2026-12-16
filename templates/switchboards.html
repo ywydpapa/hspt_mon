@@ -3,6 +3,14 @@
 {% block title %}수배전반 등록 · 관리 | hspt_mon{% endblock %}
 {% block page_title %}스마트 수배전반 등록 · 관리{% endblock %}
 
+{% block head_extra %}
+<link
+  rel="stylesheet"
+  href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+  crossorigin=""
+>
+{% endblock %}
+
 {% block content %}
 <div class="maintenance-stack">
   <section class="card">
@@ -169,40 +177,39 @@
             value="{{ editing_item.installed_date or '' if editing_item else '' }}"
           >
         </div>
+      </div>
 
-        <div class="form-field">
-          <label for="location_name">설치 위치</label>
+      <div class="form-field location-picker-box">
+        <label for="location_name">설치 주소 검색 (구글맵 / 지도 지정)</label>
+        <input
+          type="hidden"
+          id="latitude"
+          name="latitude"
+          value="{{ editing_item.latitude if editing_item and editing_item.latitude is not none else '' }}"
+        >
+        <input
+          type="hidden"
+          id="longitude"
+          name="longitude"
+          value="{{ editing_item.longitude if editing_item and editing_item.longitude is not none else '' }}"
+        >
+        <div class="location-search-row">
           <input
             id="location_name"
             name="location_name"
             type="text"
             maxlength="150"
             value="{{ editing_item.location_name or '' if editing_item else '' }}"
-            placeholder="예: 경기 안양 제1공장 전기실"
+            placeholder="주소나 건물명을 입력한 뒤 [주소 검색]을 눌러 주세요 (예: 안양시 동안구)"
           >
+          <button type="button" id="swb-address-search-btn" class="secondary-button">주소 검색</button>
+          <a id="swb-google-maps-link" class="mini-btn" href="https://www.google.com/maps" target="_blank" rel="noopener">구글맵 보기</a>
         </div>
-
-        <div class="form-field">
-          <label for="latitude">위도 (선택)</label>
-          <input
-            id="latitude"
-            name="latitude"
-            type="text"
-            value="{{ editing_item.latitude if editing_item and editing_item.latitude is not none else '' }}"
-            placeholder="예: 37.3943"
-          >
+        <div id="swb-address-results" class="picker-results" hidden></div>
+        <div class="location-status-row">
+          <span id="swb-location-status">주소를 검색하거나 지도에서 위치를 클릭해 주세요.</span>
         </div>
-
-        <div class="form-field">
-          <label for="longitude">경도 (선택)</label>
-          <input
-            id="longitude"
-            name="longitude"
-            type="text"
-            value="{{ editing_item.longitude if editing_item and editing_item.longitude is not none else '' }}"
-            placeholder="예: 126.9568"
-          >
-        </div>
+        <div id="swb-picker-map" class="picker-map" hidden></div>
       </div>
 
       <div class="form-field">
@@ -303,4 +310,22 @@
     {% endif %}
   </section>
 </div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+{% if google_maps_api_key %}
+<script src="https://maps.googleapis.com/maps/api/js?key={{ google_maps_api_key }}&libraries=places&language=ko"></script>
+{% endif %}
+<script src="{{ url_for('static', path='/location_picker.js') }}"></script>
+<script>
+  window.initHsptLocationPicker({
+    addressInputId: "location_name",
+    latInputId: "latitude",
+    lngInputId: "longitude",
+    searchBtnId: "swb-address-search-btn",
+    resultsBoxId: "swb-address-results",
+    statusId: "swb-location-status",
+    mapElId: "swb-picker-map",
+    googleLinkId: "swb-google-maps-link"
+  });
+</script>
 {% endblock %}
