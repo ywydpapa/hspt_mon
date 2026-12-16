@@ -63,6 +63,28 @@ Devices/gateways send raw measurements to `http://127.0.0.1:8001/ingest` (or
 summaries into MariaDB, and the main web app serves the organized results via
 `/telemetry` and `/api/telemetry`.
 
+### Linux systemd Service Auto-Start
+
+Template unit files for both the main web server and the telemetry collector
+are in `deploy/systemd/`:
+
+- `deploy/systemd/hspt_mon.service` (port `8000`)
+- `deploy/systemd/hspt_mon-collector.service` (port `8001`)
+
+On the Linux server (with `.venv` and `.env` prepared, Python 3.10+):
+
+```bash
+chmod +x deploy/systemd/install.sh
+./deploy/systemd/install.sh
+```
+
+Check status and logs with:
+
+```bash
+sudo systemctl status hspt_mon hspt_mon-collector
+sudo journalctl -u hspt_mon -u hspt_mon-collector -f
+```
+
 The root page redirects to `/login`. Login accepts a username or email from the
 `users` table and verifies `hashed_password` with bcrypt, matching the
 authentication logic in `G:\\Github\\hspt_smon`. Inactive accounts are denied.
