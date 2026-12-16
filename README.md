@@ -85,6 +85,16 @@ sudo systemctl status hspt_mon hspt_mon-collector
 sudo journalctl -u hspt_mon -u hspt_mon-collector -f
 ```
 
+### Nginx Reverse Proxy (Port 80 -> 8000)
+
+To expose the main web app on port `80` via Nginx (`deploy/nginx/hspt_mon.conf`):
+
+```bash
+sudo apt update && sudo apt install -y nginx
+chmod +x deploy/nginx/install_nginx.sh
+./deploy/nginx/install_nginx.sh
+```
+
 The root page redirects to `/login`. Login accepts a username or email from the
 `users` table and verifies `hashed_password` with bcrypt, matching the
 authentication logic in `G:\\Github\\hspt_smon`. Inactive accounts are denied.
