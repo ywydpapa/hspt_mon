@@ -1,6 +1,6 @@
 import hmac
 import logging
-from typing import Any
+from typing import Any, Dict, List, Optional
 
 import pymysql
 from fastapi import APIRouter, Form, HTTPException, Query, Request, status
@@ -30,15 +30,15 @@ class MaintenanceCreatePayload(BaseModel):
     title: str = Field(..., min_length=1, max_length=200)
     maintenance_type: str = Field(default="정기점검", max_length=30)
     status: str = Field(default="SCHEDULED", max_length=20)
-    scheduled_date: str | None = None
-    inspector_name: str | None = Field(default=None, max_length=100)
-    notes: str | None = None
+    scheduled_date: Optional[str] = None
+    inspector_name: Optional[str] = Field(default=None, max_length=100)
+    notes: Optional[str] = None
 
 
 class MaintenanceUpdatePayload(BaseModel):
-    status: str | None = None
-    notes: str | None = None
-    completed_date: str | None = None
+    status: Optional[str] = None
+    notes: Optional[str] = None
+    completed_date: Optional[str] = None
 
 
 def _require_api_user_id(request: Request) -> int:
@@ -59,9 +59,9 @@ def _valid_csrf(request: Request, csrf_token: str) -> bool:
 @router.get("/api/maintenance")
 def api_list_maintenance(
     request: Request,
-    project_id: int | None = Query(default=None),
-    status_filter: str | None = Query(default=None, alias="status"),
-) -> dict[str, Any]:
+    project_id: Optional[int] = Query(default=None),
+    status_filter: Optional[str] = Query(default=None, alias="status"),
+) -> Dict[str, Any]:
     user_id = _require_api_user_id(request)
     try:
         items = list_maintenance_records(
@@ -83,7 +83,7 @@ def api_list_maintenance(
 def api_create_maintenance(
     request: Request,
     payload: MaintenanceCreatePayload,
-) -> dict[str, Any]:
+) -> Dict[str, Any]:
     user_id = _require_api_user_id(request)
     try:
         created = create_maintenance_record(
@@ -116,7 +116,7 @@ def api_update_maintenance(
     request: Request,
     record_id: int,
     payload: MaintenanceUpdatePayload,
-) -> dict[str, Any]:
+) -> Dict[str, Any]:
     user_id = _require_api_user_id(request)
     try:
         updated = update_maintenance_record(
@@ -169,17 +169,17 @@ def api_delete_maintenance(request: Request, record_id: int) -> Response:
 @router.get("/maintenance", name="maintenance_page")
 def maintenance_page(
     request: Request,
-    project_id: int | None = Query(default=None),
-    status_filter: str | None = Query(default=None, alias="status"),
+    project_id: Optional[int] = Query(default=None),
+    status_filter: Optional[str] = Query(default=None, alias="status"),
 ) -> Response:
     user_no = request.session.get("user_no")
     if not isinstance(user_no, int):
         return RedirectResponse("/login", status_code=303)
 
-    error_message: str | None = None
+    error_message: Optional[str] = None
     user = None
-    projects: list[dict[str, Any]] = []
-    records: list[dict[str, Any]] = []
+    projects: List[Dict[str, Any]] = []
+    records: List[Dict[str, Any]] = []
 
     try:
         user = get_user_summary(user_no)

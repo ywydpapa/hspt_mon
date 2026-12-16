@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Any
+from typing import Any, Dict, List, Optional, Tuple
 
 import bcrypt
 import pymysql
@@ -22,7 +22,7 @@ def hash_password(password: str) -> str:
     return bcrypt.hashpw(password_bytes, bcrypt.gensalt()).decode("ascii")
 
 
-def _to_iso(value: Any) -> str | None:
+def _to_iso(value: Any) -> Optional[str]:
     if value is None:
         return None
     if isinstance(value, datetime):
@@ -30,14 +30,14 @@ def _to_iso(value: Any) -> str | None:
     return str(value)
 
 
-def _clean_optional_str(value: str | None) -> str | None:
+def _clean_optional_str(value: Optional[str]) -> Optional[str]:
     if not isinstance(value, str):
         return None
     stripped = value.strip()
     return stripped if stripped else None
 
 
-def _get_actor_flags(cursor: Any, actor_user_id: int) -> tuple[bool, bool]:
+def _get_actor_flags(cursor: Any, actor_user_id: int) -> Tuple[bool, bool]:
     """Return (is_active, is_superuser) for actor_user_id."""
     cursor.execute(
         "SELECT is_active, is_superuser FROM users WHERE id = %s LIMIT 1",
@@ -78,7 +78,7 @@ def can_manage_users(actor_user_id: int) -> bool:
         connection.close()
 
 
-def list_assignable_projects(actor_user_id: int) -> list[dict[str, Any]]:
+def list_assignable_projects(actor_user_id: int) -> List[Dict[str, Any]]:
     connection = get_db_connection()
     try:
         with connection.cursor() as cursor:
@@ -142,7 +142,7 @@ def _can_assign_project(cursor: Any, actor_user_id: int, is_superuser: bool, pro
     return cursor.fetchone() is not None
 
 
-def list_users_with_projects(actor_user_id: int) -> list[dict[str, Any]]:
+def list_users_with_projects(actor_user_id: int) -> List[Dict[str, Any]]:
     if not can_manage_users(actor_user_id):
         raise PermissionDeniedError("사용자 관리 권한이 없습니다.")
 
@@ -175,7 +175,7 @@ def list_users_with_projects(actor_user_id: int) -> list[dict[str, Any]]:
     finally:
         connection.close()
 
-    projects_by_user: dict[int, list[dict[str, Any]]] = {}
+    projects_by_user: Dict[int, List[Dict[str, Any]]] = {}
     for m in member_rows:
         projects_by_user.setdefault(m["user_id"], []).append(
             {
@@ -209,11 +209,11 @@ def create_user_account(
     email: str,
     password: str,
     full_name: str,
-    department: str | None = None,
+    department: Optional[str] = None,
     is_active: bool = True,
     is_superuser: bool = False,
-    assignments: list[dict[str, Any]] | None = None,
-) -> dict[str, Any]:
+    assignments: Optional[List[Dict[str, Any]]] = None,
+) -> Dict[str, Any]:
     if not can_manage_users(actor_user_id):
         raise PermissionDeniedError("사용자 등록 권한이 없습니다.")
 

@@ -1,4 +1,4 @@
-from typing import Any
+from typing import Any, Dict
 
 import pymysql
 from fastapi import APIRouter, HTTPException, Request
@@ -12,7 +12,7 @@ from app.settings import BASE_DIR
 router = APIRouter(prefix="/views")
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 
-SECTION_CONFIG: dict[str, dict[str, Any]] = {
+SECTION_CONFIG: Dict[str, Dict[str, Any]] = {
     "telemetry": {
         "title": "계측 데이터",
         "description": "스마트 수배전반의 3상 전압, 전류, 전력량 및 역률 상태를 모니터링하는 샘플 화면입니다.",

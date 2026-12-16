@@ -1,6 +1,6 @@
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Any
+from typing import Any, Dict, List, Optional
 
 import pymysql
 
@@ -39,7 +39,7 @@ class DuplicatePanelCodeError(ValueError):
     pass
 
 
-def _serialize_temporal(value: Any) -> str | None:
+def _serialize_temporal(value: Any) -> Optional[str]:
     if value is None:
         return None
     if isinstance(value, (datetime, date)):
@@ -47,7 +47,7 @@ def _serialize_temporal(value: Any) -> str | None:
     return str(value)
 
 
-def _serialize_coord(value: Any) -> float | None:
+def _serialize_coord(value: Any) -> Optional[float]:
     if value is None:
         return None
     if isinstance(value, Decimal):
@@ -55,14 +55,14 @@ def _serialize_coord(value: Any) -> float | None:
     return float(value)
 
 
-def _clean_optional_str(value: str | None) -> str | None:
+def _clean_optional_str(value: Optional[str]) -> Optional[str]:
     if not isinstance(value, str):
         return None
     stripped = value.strip()
     return stripped if stripped else None
 
 
-def _format_switchboard_row(row: dict[str, Any]) -> dict[str, Any]:
+def _format_switchboard_row(row: Dict[str, Any]) -> Dict[str, Any]:
     return {
         "id": row["id"],
         "project_id": row["project_id"],
@@ -98,10 +98,10 @@ def ensure_switchboards_table() -> None:
 
 def list_switchboards(
     user_id: int,
-    project_id: int | None = None,
-    status_filter: str | None = None,
-    keyword: str | None = None,
-) -> list[dict[str, Any]]:
+    project_id: Optional[int] = None,
+    status_filter: Optional[str] = None,
+    keyword: Optional[str] = None,
+) -> List[Dict[str, Any]]:
     ensure_switchboards_table()
     connection = get_db_connection()
     try:
@@ -115,8 +115,8 @@ def list_switchboards(
                 return []
 
             is_superuser = bool(user_row.get("is_superuser"))
-            conditions: list[str] = []
-            params: list[Any] = []
+            conditions: List[str] = []
+            params: List[Any] = []
 
             if not is_superuser:
                 conditions.append("(pm.user_id IS NOT NULL OR p.created_by_id = %s)")
@@ -183,7 +183,7 @@ def list_switchboards(
     return [_format_switchboard_row(row) for row in rows]
 
 
-def get_switchboard(user_id: int, switchboard_id: int) -> dict[str, Any] | None:
+def get_switchboard(user_id: int, switchboard_id: int) -> Optional[Dict[str, Any]]:
     ensure_switchboards_table()
     connection = get_db_connection()
     try:
@@ -235,16 +235,16 @@ def create_switchboard(
     panel_code: str,
     panel_name: str,
     panel_type: str = "고압배전반",
-    rated_voltage: str | None = None,
-    rated_current: str | None = None,
-    location_name: str | None = None,
-    latitude: float | None = None,
-    longitude: float | None = None,
-    manufacturer: str | None = None,
-    installed_date: str | None = None,
+    rated_voltage: Optional[str] = None,
+    rated_current: Optional[str] = None,
+    location_name: Optional[str] = None,
+    latitude: Optional[float] = None,
+    longitude: Optional[float] = None,
+    manufacturer: Optional[str] = None,
+    installed_date: Optional[str] = None,
     status: str = "NORMAL",
-    notes: str | None = None,
-) -> dict[str, Any] | None:
+    notes: Optional[str] = None,
+) -> Optional[Dict[str, Any]]:
     if get_managed_project(user_id, project_id) is None:
         return None
 
@@ -313,24 +313,24 @@ def update_switchboard(
     user_id: int,
     switchboard_id: int,
     *,
-    panel_name: str | None = None,
-    panel_type: str | None = None,
-    rated_voltage: str | None = None,
-    rated_current: str | None = None,
-    location_name: str | None = None,
-    latitude: float | None = None,
-    longitude: float | None = None,
-    manufacturer: str | None = None,
-    installed_date: str | None = None,
-    status: str | None = None,
-    notes: str | None = None,
-) -> dict[str, Any] | None:
+    panel_name: Optional[str] = None,
+    panel_type: Optional[str] = None,
+    rated_voltage: Optional[str] = None,
+    rated_current: Optional[str] = None,
+    location_name: Optional[str] = None,
+    latitude: Optional[float] = None,
+    longitude: Optional[float] = None,
+    manufacturer: Optional[str] = None,
+    installed_date: Optional[str] = None,
+    status: Optional[str] = None,
+    notes: Optional[str] = None,
+) -> Optional[Dict[str, Any]]:
     existing = get_switchboard(user_id, switchboard_id)
     if existing is None:
         return None
 
-    updates: list[str] = []
-    params: list[Any] = []
+    updates: List[str] = []
+    params: List[Any] = []
 
     if panel_name is not None:
         clean_name = panel_name.strip()

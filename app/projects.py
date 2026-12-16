@@ -1,9 +1,9 @@
 from datetime import date, datetime
-from typing import Any
+from typing import Any, Dict, List, Optional
 
 from app.database import get_db_connection
 
-_SAMPLE_LOCATIONS_BY_CODE: dict[str, dict[str, Any]] = {
+_SAMPLE_LOCATIONS_BY_CODE: Dict[str, Dict[str, Any]] = {
     "HSPT_AI1": {
         "latitude": 37.3943,
         "longitude": 126.9568,
@@ -17,7 +17,7 @@ _SAMPLE_LOCATIONS_BY_CODE: dict[str, dict[str, Any]] = {
 }
 
 
-def _resolve_location(project_id: int, code: str) -> dict[str, Any]:
+def _resolve_location(project_id: int, code: str) -> Dict[str, Any]:
     if code in _SAMPLE_LOCATIONS_BY_CODE:
         return dict(_SAMPLE_LOCATIONS_BY_CODE[code])
     lat = round(35.5 + ((project_id * 37) % 210) / 100.0, 4)
@@ -29,7 +29,7 @@ def _resolve_location(project_id: int, code: str) -> dict[str, Any]:
     }
 
 
-def _serialize_temporal(value: Any) -> str | None:
+def _serialize_temporal(value: Any) -> Optional[str]:
     if value is None:
         return None
     if isinstance(value, (datetime, date)):
@@ -37,7 +37,7 @@ def _serialize_temporal(value: Any) -> str | None:
     return str(value)
 
 
-def get_user_summary(user_id: int) -> dict[str, Any] | None:
+def get_user_summary(user_id: int) -> Optional[Dict[str, Any]]:
     connection = get_db_connection()
     try:
         with connection.cursor() as cursor:
@@ -70,7 +70,7 @@ def get_user_summary(user_id: int) -> dict[str, Any] | None:
     }
 
 
-def _format_project_row(row: dict[str, Any]) -> dict[str, Any]:
+def _format_project_row(row: Dict[str, Any]) -> Dict[str, Any]:
     location = _resolve_location(row["id"], row["code"])
     return {
         "id": row["id"],
@@ -89,7 +89,7 @@ def _format_project_row(row: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def list_managed_projects(user_id: int) -> list[dict[str, Any]]:
+def list_managed_projects(user_id: int) -> List[Dict[str, Any]]:
     """Return projects the user belongs to or created (all projects for superusers)."""
     connection = get_db_connection()
     try:
@@ -155,7 +155,7 @@ def list_managed_projects(user_id: int) -> list[dict[str, Any]]:
     return [_format_project_row(row) for row in rows]
 
 
-def get_managed_project(user_id: int, project_id: int) -> dict[str, Any] | None:
+def get_managed_project(user_id: int, project_id: int) -> Optional[Dict[str, Any]]:
     """Return a single project if the user has access to it."""
     connection = get_db_connection()
     try:

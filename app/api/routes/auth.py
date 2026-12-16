@@ -1,6 +1,7 @@
 import hmac
 import logging
 import secrets
+from typing import Optional
 
 import pymysql
 from fastapi import APIRouter, Form, Request
@@ -26,7 +27,7 @@ def _csrf_token(request: Request) -> str:
 
 def _render_login(
     request: Request,
-    message: str | None = None,
+    message: Optional[str] = None,
     status_code: int = 200,
 ) -> Response:
     return templates.TemplateResponse(
@@ -99,7 +100,7 @@ def login_success(request: Request) -> Response:
     if not isinstance(user_no, int):
         return RedirectResponse("/login", status_code=303)
 
-    error_message: str | None = None
+    error_message: Optional[str] = None
     user = None
     projects = []
     try:

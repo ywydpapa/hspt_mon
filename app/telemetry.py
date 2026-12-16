@@ -1,6 +1,6 @@
 from datetime import datetime
 from decimal import Decimal
-from typing import Any
+from typing import Any, Dict, List, Optional
 
 from app.database import get_db_connection
 from app.switchboards import get_switchboard
@@ -47,7 +47,7 @@ CREATE TABLE IF NOT EXISTS switchboard_telemetry_logs (
 """
 
 
-def _to_float(value: Any) -> float | None:
+def _to_float(value: Any) -> Optional[float]:
     if value is None:
         return None
     if isinstance(value, Decimal):
@@ -55,7 +55,7 @@ def _to_float(value: Any) -> float | None:
     return float(value)
 
 
-def _to_iso(value: Any) -> str | None:
+def _to_iso(value: Any) -> Optional[str]:
     if value is None:
         return None
     if isinstance(value, datetime):
@@ -74,7 +74,7 @@ def ensure_telemetry_tables() -> None:
         connection.close()
 
 
-def _format_latest_row(row: dict[str, Any]) -> dict[str, Any]:
+def _format_latest_row(row: Dict[str, Any]) -> Dict[str, Any]:
     return {
         "switchboard_id": row["switchboard_id"],
         "project_id": row.get("project_id"),
@@ -96,7 +96,7 @@ def _format_latest_row(row: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _format_log_row(row: dict[str, Any]) -> dict[str, Any]:
+def _format_log_row(row: Dict[str, Any]) -> Dict[str, Any]:
     return {
         "id": row["id"],
         "switchboard_id": row["switchboard_id"],
@@ -117,8 +117,8 @@ def _format_log_row(row: dict[str, Any]) -> dict[str, Any]:
 
 def list_latest_telemetry(
     user_id: int,
-    project_id: int | None = None,
-) -> list[dict[str, Any]]:
+    project_id: Optional[int] = None,
+) -> List[Dict[str, Any]]:
     """Read organized latest telemetry for switchboards managed by the user."""
     ensure_telemetry_tables()
     connection = get_db_connection()
@@ -133,8 +133,8 @@ def list_latest_telemetry(
                 return []
 
             is_superuser = bool(user_row.get("is_superuser"))
-            conditions: list[str] = []
-            params: list[Any] = []
+            conditions: List[str] = []
+            params: List[Any] = []
 
             if not is_superuser:
                 conditions.append("(pm.user_id IS NOT NULL OR p.created_by_id = %s)")
@@ -192,7 +192,7 @@ def list_telemetry_history(
     user_id: int,
     switchboard_id: int,
     limit: int = 30,
-) -> list[dict[str, Any]] | None:
+) -> Optional[List[Dict[str, Any]]]:
     if get_switchboard(user_id, switchboard_id) is None:
         return None
 

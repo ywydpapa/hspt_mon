@@ -5,7 +5,7 @@ import os
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any
+from typing import Any, Dict, List, Optional
 
 import uvicorn
 from fastapi import FastAPI, HTTPException, status
@@ -24,17 +24,17 @@ FLUSH_BATCH_SIZE = int(os.getenv("COLLECTOR_FLUSH_BATCH_SIZE", "10"))
 class RawTelemetryReading(BaseModel):
     panel_code: str = Field(..., min_length=1, max_length=50)
     voltage: float = Field(..., ge=0)
-    current_amp: float | None = Field(default=None, ge=0)
-    power_kw: float | None = Field(default=None, ge=0)
+    current_amp: Optional[float] = Field(default=None, ge=0)
+    power_kw: Optional[float] = Field(default=None, ge=0)
     energy_kwh: float = Field(..., ge=0)
     vibration_value: float = Field(default=0.0, ge=0)
-    vibration_changed: bool | None = None
-    temperature_c: float | None = None
-    measured_at: datetime | None = None
+    vibration_changed: Optional[bool] = None
+    temperature_c: Optional[float] = None
+    measured_at: Optional[datetime] = None
 
 
 class RawTelemetryBatch(BaseModel):
-    items: list[RawTelemetryReading] = Field(..., min_length=1, max_length=500)
+    items: List[RawTelemetryReading] = Field(..., min_length=1, max_length=500)
 
 
 @dataclass
@@ -43,8 +43,8 @@ class _WindowAccumulator:
     panel_code: str
     window_start: datetime
     window_end: datetime
-    voltages: list[float] = field(default_factory=list)
-    temperatures: list[float] = field(default_factory=list)
+    voltages: List[float] = field(default_factory=list)
+    temperatures: List[float] = field(default_factory=list)
     latest_energy_kwh: float = 0.0
     max_vibration: float = 0.0
     vibration_changed: bool = False
@@ -57,7 +57,7 @@ class _WindowAccumulator:
         energy_kwh: float,
         vibration_value: float,
         vibration_changed: bool,
-        temperature_c: float | None,
+        temperature_c: Optional[float],
         status_value: str,
         measured_at: datetime,
     ) -> None:
@@ -82,7 +82,7 @@ def evaluate_telemetry_status(
     voltage: float,
     vibration_value: float,
     vibration_changed: bool,
-    temperature_c: float | None,
+    temperature_c: Optional[float],
 ) -> str:
     if voltage <= 0 or vibration_value >= 2.5 or (temperature_c is not None and temperature_c >= 80.0):
         return "FAULT"
@@ -95,10 +95,10 @@ class TelemetryProcessor:
     """Receives raw switchboard measurements, detects changes, aggregates windows, and writes to MariaDB."""
 
     def __init__(self) -> None:
-        self._last_vibration: dict[str, float] = {}
-        self._windows: dict[str, _WindowAccumulator] = {}
+        self._last_vibration: Dict[str, float] = {}
+        self._windows: Dict[str, _WindowAccumulator] = {}
 
-    def _resolve_switchboard_id(self, cursor: Any, panel_code: str) -> int | None:
+    def _resolve_switchboard_id(self, cursor: Any, panel_code: str) -> Optional[int]:
         cursor.execute(
             "SELECT id FROM switchboards WHERE panel_code = %s LIMIT 1",
             (panel_code,),
@@ -108,7 +108,7 @@ class TelemetryProcessor:
             return None
         return int(row["id"])
 
-    def process_reading(self, reading: RawTelemetryReading) -> dict[str, Any] | None:
+    def process_reading(self, reading: RawTelemetryReading) -> Optional[Dict[str, Any]]:
         measured_at = (reading.measured_at or datetime.now()).replace(tzinfo=None)
         prev_vibration = self._last_vibration.get(reading.panel_code)
         if reading.vibration_changed is not None:
@@ -319,12 +319,12 @@ collector_app = FastAPI(
 
 
 @collector_app.get("/health")
-def collector_health() -> dict[str, str]:
+def collector_health() -> Dict[str, str]:
     return {"status": "ok", "service": "telemetry-collector"}
 
 
 @collector_app.post("/ingest", status_code=status.HTTP_202_ACCEPTED)
-def ingest_single(reading: RawTelemetryReading) -> dict[str, Any]:
+def ingest_single(reading: RawTelemetryReading) -> Dict[str, Any]:
     result = processor.process_reading(reading)
     if result is None:
         raise HTTPException(
@@ -335,9 +335,9 @@ def ingest_single(reading: RawTelemetryReading) -> dict[str, Any]:
 
 
 @collector_app.post("/ingest/batch", status_code=status.HTTP_202_ACCEPTED)
-def ingest_batch(batch: RawTelemetryBatch) -> dict[str, Any]:
-    processed: list[dict[str, Any]] = []
-    unknown_codes: list[str] = []
+def ingest_batch(batch: RawTelemetryBatch) -> Dict[str, Any]:
+    processed: List[Dict[str, Any]] = []
+    unknown_codes: List[str] = []
 
     for item in batch.items:
         result = processor.process_reading(item)
@@ -353,7 +353,7 @@ def ingest_batch(batch: RawTelemetryBatch) -> dict[str, Any]:
 
 
 @collector_app.post("/flush")
-def flush_now() -> dict[str, int]:
+def flush_now() -> Dict[str, int]:
     flushed = processor.flush_windows()
     return {"flushed_windows": flushed}
 

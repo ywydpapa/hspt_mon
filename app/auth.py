@@ -1,3 +1,5 @@
+from typing import Optional
+
 import bcrypt
 
 from app.database import get_db_connection
@@ -7,7 +9,7 @@ class InvalidPasswordHashError(ValueError):
     pass
 
 
-def verify_password(password: str, stored_hash: str | None) -> bool:
+def verify_password(password: str, stored_hash: Optional[str]) -> bool:
     if stored_hash is None:
         raise InvalidPasswordHashError("Stored password is missing.")
     if len(stored_hash) != 60 or not stored_hash.startswith(
@@ -23,7 +25,7 @@ def verify_password(password: str, stored_hash: str | None) -> bool:
         raise InvalidPasswordHashError("Stored bcrypt hash is invalid.") from exc
 
 
-def authenticate_user(username_or_email: str, password: str) -> int | None:
+def authenticate_user(username_or_email: str, password: str) -> Optional[int]:
     connection = get_db_connection()
     try:
         with connection.cursor() as cursor:

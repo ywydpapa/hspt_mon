@@ -1,6 +1,6 @@
 import hmac
 import logging
-from typing import Any
+from typing import Any, Dict, List, Optional
 from urllib.parse import quote
 
 import pymysql
@@ -33,29 +33,29 @@ class SwitchboardCreatePayload(BaseModel):
     panel_code: str = Field(..., min_length=1, max_length=50)
     panel_name: str = Field(..., min_length=1, max_length=150)
     panel_type: str = Field(default="고압배전반", max_length=40)
-    rated_voltage: str | None = Field(default=None, max_length=40)
-    rated_current: str | None = Field(default=None, max_length=40)
-    location_name: str | None = Field(default=None, max_length=150)
-    latitude: float | None = None
-    longitude: float | None = None
-    manufacturer: str | None = Field(default=None, max_length=100)
-    installed_date: str | None = None
+    rated_voltage: Optional[str] = Field(default=None, max_length=40)
+    rated_current: Optional[str] = Field(default=None, max_length=40)
+    location_name: Optional[str] = Field(default=None, max_length=150)
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
+    manufacturer: Optional[str] = Field(default=None, max_length=100)
+    installed_date: Optional[str] = None
     status: str = Field(default="NORMAL", max_length=20)
-    notes: str | None = None
+    notes: Optional[str] = None
 
 
 class SwitchboardUpdatePayload(BaseModel):
-    panel_name: str | None = Field(default=None, min_length=1, max_length=150)
-    panel_type: str | None = Field(default=None, max_length=40)
-    rated_voltage: str | None = Field(default=None, max_length=40)
-    rated_current: str | None = Field(default=None, max_length=40)
-    location_name: str | None = Field(default=None, max_length=150)
-    latitude: float | None = None
-    longitude: float | None = None
-    manufacturer: str | None = Field(default=None, max_length=100)
-    installed_date: str | None = None
-    status: str | None = Field(default=None, max_length=20)
-    notes: str | None = None
+    panel_name: Optional[str] = Field(default=None, min_length=1, max_length=150)
+    panel_type: Optional[str] = Field(default=None, max_length=40)
+    rated_voltage: Optional[str] = Field(default=None, max_length=40)
+    rated_current: Optional[str] = Field(default=None, max_length=40)
+    location_name: Optional[str] = Field(default=None, max_length=150)
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
+    manufacturer: Optional[str] = Field(default=None, max_length=100)
+    installed_date: Optional[str] = None
+    status: Optional[str] = Field(default=None, max_length=20)
+    notes: Optional[str] = None
 
 
 def _require_api_user_id(request: Request) -> int:
@@ -73,7 +73,7 @@ def _valid_csrf(request: Request, csrf_token: str) -> bool:
     return isinstance(expected, str) and hmac.compare_digest(csrf_token, expected)
 
 
-def _parse_optional_float(raw: str) -> float | None:
+def _parse_optional_float(raw: str) -> Optional[float]:
     stripped = raw.strip()
     if not stripped:
         return None
@@ -83,10 +83,10 @@ def _parse_optional_float(raw: str) -> float | None:
 @router.get("/api/switchboards")
 def api_list_switchboards(
     request: Request,
-    project_id: int | None = Query(default=None),
-    status_filter: str | None = Query(default=None, alias="status"),
-    q: str | None = Query(default=None),
-) -> dict[str, Any]:
+    project_id: Optional[int] = Query(default=None),
+    status_filter: Optional[str] = Query(default=None, alias="status"),
+    q: Optional[str] = Query(default=None),
+) -> Dict[str, Any]:
     user_id = _require_api_user_id(request)
     try:
         items = list_switchboards(
@@ -106,7 +106,7 @@ def api_list_switchboards(
 
 
 @router.get("/api/switchboards/{switchboard_id}")
-def api_get_switchboard(request: Request, switchboard_id: int) -> dict[str, Any]:
+def api_get_switchboard(request: Request, switchboard_id: int) -> Dict[str, Any]:
     user_id = _require_api_user_id(request)
     try:
         item = get_switchboard(user_id, switchboard_id)
@@ -129,7 +129,7 @@ def api_get_switchboard(request: Request, switchboard_id: int) -> dict[str, Any]
 def api_create_switchboard(
     request: Request,
     payload: SwitchboardCreatePayload,
-) -> dict[str, Any]:
+) -> Dict[str, Any]:
     user_id = _require_api_user_id(request)
     try:
         created = create_switchboard(
@@ -178,7 +178,7 @@ def api_update_switchboard(
     request: Request,
     switchboard_id: int,
     payload: SwitchboardUpdatePayload,
-) -> dict[str, Any]:
+) -> Dict[str, Any]:
     user_id = _require_api_user_id(request)
     try:
         updated = update_switchboard(
@@ -239,11 +239,11 @@ def api_delete_switchboard(request: Request, switchboard_id: int) -> Response:
 @router.get("/switchboards", name="switchboards_page")
 def switchboards_page(
     request: Request,
-    project_id: int | None = Query(default=None),
-    status_filter: str | None = Query(default=None, alias="status"),
-    q: str | None = Query(default=None),
-    edit_id: int | None = Query(default=None),
-    error: str | None = Query(default=None),
+    project_id: Optional[int] = Query(default=None),
+    status_filter: Optional[str] = Query(default=None, alias="status"),
+    q: Optional[str] = Query(default=None),
+    edit_id: Optional[int] = Query(default=None),
+    error: Optional[str] = Query(default=None),
 ) -> Response:
     user_no = request.session.get("user_no")
     if not isinstance(user_no, int):
@@ -251,9 +251,9 @@ def switchboards_page(
 
     error_message = error
     user = None
-    projects: list[dict[str, Any]] = []
-    switchboards: list[dict[str, Any]] = []
-    editing_item: dict[str, Any] | None = None
+    projects: List[Dict[str, Any]] = []
+    switchboards: List[Dict[str, Any]] = []
+    editing_item: Optional[Dict[str, Any]] = None
 
     try:
         user = get_user_summary(user_no)

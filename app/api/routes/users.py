@@ -1,6 +1,6 @@
 import hmac
 import logging
-from typing import Any
+from typing import Any, Dict, List, Optional
 from urllib.parse import quote
 
 import pymysql
@@ -40,10 +40,10 @@ class UserCreatePayload(BaseModel):
     email: str = Field(..., min_length=3, max_length=255)
     password: str = Field(..., min_length=4, max_length=250)
     full_name: str = Field(..., min_length=1, max_length=100)
-    department: str | None = Field(default=None, max_length=100)
+    department: Optional[str] = Field(default=None, max_length=100)
     is_active: bool = True
     is_superuser: bool = False
-    assignments: list[ProjectAssignmentPayload] = Field(default_factory=list)
+    assignments: List[ProjectAssignmentPayload] = Field(default_factory=list)
 
 
 class UserActivePayload(BaseModel):
@@ -66,7 +66,7 @@ def _valid_csrf(request: Request, csrf_token: str) -> bool:
 
 
 @router.get("/api/users")
-def api_list_users(request: Request) -> dict[str, Any]:
+def api_list_users(request: Request) -> Dict[str, Any]:
     actor_id = _require_api_user_id(request)
     try:
         items = list_users_with_projects(actor_id)
@@ -83,7 +83,7 @@ def api_list_users(request: Request) -> dict[str, Any]:
 
 
 @router.post("/api/users", status_code=status.HTTP_201_CREATED)
-def api_create_user(request: Request, payload: UserCreatePayload) -> dict[str, Any]:
+def api_create_user(request: Request, payload: UserCreatePayload) -> Dict[str, Any]:
     actor_id = _require_api_user_id(request)
     try:
         created = create_user_account(
@@ -121,7 +121,7 @@ def api_assign_project(
     request: Request,
     user_id: int,
     payload: ProjectAssignmentPayload,
-) -> dict[str, Any]:
+) -> Dict[str, Any]:
     actor_id = _require_api_user_id(request)
     try:
         ok = assign_user_project(
@@ -173,7 +173,7 @@ def api_set_user_active(
     request: Request,
     user_id: int,
     payload: UserActivePayload,
-) -> dict[str, Any]:
+) -> Dict[str, Any]:
     actor_id = _require_api_user_id(request)
     try:
         ok = set_user_active_status(actor_id, user_id=user_id, is_active=payload.is_active)
@@ -199,8 +199,8 @@ def api_set_user_active(
 @router.get("/users", name="users_page")
 def users_page(
     request: Request,
-    error: str | None = Query(default=None),
-    notice: str | None = Query(default=None),
+    error: Optional[str] = Query(default=None),
+    notice: Optional[str] = Query(default=None),
 ) -> Response:
     user_no = request.session.get("user_no")
     if not isinstance(user_no, int):
@@ -209,8 +209,8 @@ def users_page(
     error_message = error
     user = None
     allowed = False
-    users_list: list[dict[str, Any]] = []
-    assignable_projects: list[dict[str, Any]] = []
+    users_list: List[Dict[str, Any]] = []
+    assignable_projects: List[Dict[str, Any]] = []
 
     try:
         user = get_user_summary(user_no)

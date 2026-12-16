@@ -1,5 +1,5 @@
 from datetime import date, datetime
-from typing import Any
+from typing import Any, Dict, List, Optional
 
 from app.database import get_db_connection
 from app.projects import get_managed_project
@@ -27,7 +27,7 @@ CREATE TABLE IF NOT EXISTS maintenance_records (
 """
 
 
-def _serialize_temporal(value: Any) -> str | None:
+def _serialize_temporal(value: Any) -> Optional[str]:
     if value is None:
         return None
     if isinstance(value, (datetime, date)):
@@ -35,7 +35,7 @@ def _serialize_temporal(value: Any) -> str | None:
     return str(value)
 
 
-def _format_maintenance_row(row: dict[str, Any]) -> dict[str, Any]:
+def _format_maintenance_row(row: Dict[str, Any]) -> Dict[str, Any]:
     return {
         "id": row["id"],
         "project_id": row["project_id"],
@@ -66,9 +66,9 @@ def ensure_maintenance_table() -> None:
 
 def list_maintenance_records(
     user_id: int,
-    project_id: int | None = None,
-    status_filter: str | None = None,
-) -> list[dict[str, Any]]:
+    project_id: Optional[int] = None,
+    status_filter: Optional[str] = None,
+) -> List[Dict[str, Any]]:
     ensure_maintenance_table()
     connection = get_db_connection()
     try:
@@ -82,8 +82,8 @@ def list_maintenance_records(
                 return []
 
             is_superuser = bool(user_row.get("is_superuser"))
-            conditions: list[str] = []
-            params: list[Any] = []
+            conditions: List[str] = []
+            params: List[Any] = []
 
             if not is_superuser:
                 conditions.append("(pm.user_id IS NOT NULL OR p.created_by_id = %s)")
@@ -144,7 +144,7 @@ def list_maintenance_records(
     return [_format_maintenance_row(row) for row in rows]
 
 
-def get_maintenance_record(user_id: int, record_id: int) -> dict[str, Any] | None:
+def get_maintenance_record(user_id: int, record_id: int) -> Optional[Dict[str, Any]]:
     ensure_maintenance_table()
     connection = get_db_connection()
     try:
@@ -191,10 +191,10 @@ def create_maintenance_record(
     title: str,
     maintenance_type: str = "정기점검",
     status: str = "SCHEDULED",
-    scheduled_date: str | None = None,
-    inspector_name: str | None = None,
-    notes: str | None = None,
-) -> dict[str, Any] | None:
+    scheduled_date: Optional[str] = None,
+    inspector_name: Optional[str] = None,
+    notes: Optional[str] = None,
+) -> Optional[Dict[str, Any]]:
     if get_managed_project(user_id, project_id) is None:
         return None
 
@@ -245,16 +245,16 @@ def update_maintenance_record(
     user_id: int,
     record_id: int,
     *,
-    status: str | None = None,
-    notes: str | None = None,
-    completed_date: str | None = None,
-) -> dict[str, Any] | None:
+    status: Optional[str] = None,
+    notes: Optional[str] = None,
+    completed_date: Optional[str] = None,
+) -> Optional[Dict[str, Any]]:
     existing = get_maintenance_record(user_id, record_id)
     if existing is None:
         return None
 
-    updates: list[str] = []
-    params: list[Any] = []
+    updates: List[str] = []
+    params: List[Any] = []
 
     if status is not None:
         if status not in VALID_MAINTENANCE_STATUSES:

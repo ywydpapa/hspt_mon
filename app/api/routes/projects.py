@@ -1,5 +1,5 @@
 import logging
-from typing import Any
+from typing import Any, Dict
 
 import pymysql
 from fastapi import APIRouter, HTTPException, Request, status
@@ -21,7 +21,7 @@ def _require_user_id(request: Request) -> int:
 
 
 @router.get("/me")
-def read_current_user(request: Request) -> dict[str, Any]:
+def read_current_user(request: Request) -> Dict[str, Any]:
     user_id = _require_user_id(request)
     try:
         user = get_user_summary(user_id)
@@ -42,7 +42,7 @@ def read_current_user(request: Request) -> dict[str, Any]:
 
 
 @router.get("/projects")
-def read_managed_projects(request: Request) -> dict[str, Any]:
+def read_managed_projects(request: Request) -> Dict[str, Any]:
     user_id = _require_user_id(request)
     try:
         items = list_managed_projects(user_id)
@@ -57,7 +57,7 @@ def read_managed_projects(request: Request) -> dict[str, Any]:
 
 
 @router.get("/projects/{project_id}")
-def read_managed_project(request: Request, project_id: int) -> dict[str, Any]:
+def read_managed_project(request: Request, project_id: int) -> Dict[str, Any]:
     user_id = _require_user_id(request)
     try:
         project = get_managed_project(user_id, project_id)
