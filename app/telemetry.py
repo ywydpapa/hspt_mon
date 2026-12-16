@@ -148,7 +148,7 @@ def list_latest_telemetry(
             join_clause = (
                 ""
                 if is_superuser
-                else "LEFT JOIN project_members pm ON pm.project_id = p.id AND pm.user_id = %s"
+                else "LEFT JOIN mon_project_members pm ON pm.project_id = p.id AND pm.user_id = %s"
             )
             query_params = ([user_id] if not is_superuser else []) + params
 
@@ -174,7 +174,7 @@ def list_latest_telemetry(
                     t.updated_at
                 FROM switchboard_telemetry_latest t
                 INNER JOIN switchboards s ON s.id = t.switchboard_id
-                INNER JOIN projects p ON p.id = s.project_id
+                INNER JOIN mon_projects p ON p.id = s.project_id
                 {join_clause}
                 {where_clause}
                 ORDER BY t.vibration_changed DESC, t.measured_at DESC

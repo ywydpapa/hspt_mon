@@ -5,6 +5,7 @@ import bcrypt
 import pymysql
 
 from app.database import get_db_connection
+from app.projects import ensure_mon_project_tables
 
 VALID_PROJECT_ROLES = ("OWNER", "MANAGER", "MEMBER")
 
@@ -50,6 +51,7 @@ def _get_actor_flags(cursor: Any, actor_user_id: int) -> Tuple[bool, bool]:
 
 
 def can_manage_users(actor_user_id: int) -> bool:
+    ensure_mon_project_tables()
     connection = get_db_connection()
     try:
         with connection.cursor() as cursor:
@@ -61,7 +63,7 @@ def can_manage_users(actor_user_id: int) -> bool:
             cursor.execute(
                 """
                 SELECT 1
-                FROM project_members pm
+                FROM mon_project_members pm
                 WHERE pm.user_id = %s AND pm.role IN ('OWNER', 'MANAGER')
                 LIMIT 1
                 """,
@@ -70,7 +72,7 @@ def can_manage_users(actor_user_id: int) -> bool:
             if cursor.fetchone() is not None:
                 return True
             cursor.execute(
-                "SELECT 1 FROM projects WHERE created_by_id = %s LIMIT 1",
+                "SELECT 1 FROM mon_projects WHERE created_by_id = %s LIMIT 1",
                 (actor_user_id,),
             )
             return cursor.fetchone() is not None
@@ -79,6 +81,7 @@ def can_manage_users(actor_user_id: int) -> bool:
 
 
 def list_assignable_projects(actor_user_id: int) -> List[Dict[str, Any]]:
+    ensure_mon_project_tables()
     connection = get_db_connection()
     try:
         with connection.cursor() as cursor:
@@ -90,7 +93,7 @@ def list_assignable_projects(actor_user_id: int) -> List[Dict[str, Any]]:
                 cursor.execute(
                     """
                     SELECT id, code, name, status
-                    FROM projects
+                    FROM mon_projects
                     ORDER BY id DESC
                     """
                 )
@@ -98,8 +101,8 @@ def list_assignable_projects(actor_user_id: int) -> List[Dict[str, Any]]:
                 cursor.execute(
                     """
                     SELECT DISTINCT p.id, p.code, p.name, p.status
-                    FROM projects p
-                    LEFT JOIN project_members pm
+                    FROM mon_projects p
+                    LEFT JOIN mon_project_members pm
                         ON pm.project_id = p.id AND pm.user_id = %s
                     WHERE p.created_by_id = %s
                        OR pm.role IN ('OWNER', 'MANAGER')
@@ -124,14 +127,14 @@ def list_assignable_projects(actor_user_id: int) -> List[Dict[str, Any]]:
 
 def _can_assign_project(cursor: Any, actor_user_id: int, is_superuser: bool, project_id: int) -> bool:
     if is_superuser:
-        cursor.execute("SELECT 1 FROM projects WHERE id = %s LIMIT 1", (project_id,))
+        cursor.execute("SELECT 1 FROM mon_projects WHERE id = %s LIMIT 1", (project_id,))
         return cursor.fetchone() is not None
 
     cursor.execute(
         """
         SELECT 1
-        FROM projects p
-        LEFT JOIN project_members pm
+        FROM mon_projects p
+        LEFT JOIN mon_project_members pm
             ON pm.project_id = p.id AND pm.user_id = %s
         WHERE p.id = %s
           AND (p.created_by_id = %s OR pm.role IN ('OWNER', 'MANAGER'))
@@ -166,8 +169,8 @@ def list_users_with_projects(actor_user_id: int) -> List[Dict[str, Any]]:
                     pm.role,
                     p.code AS project_code,
                     p.name AS project_name
-                FROM project_members pm
-                INNER JOIN projects p ON p.id = pm.project_id
+                FROM mon_project_members pm
+                INNER JOIN mon_projects p ON p.id = pm.project_id
                 ORDER BY p.id DESC, pm.id DESC
                 """
             )
@@ -271,7 +274,7 @@ def create_user_account(
                     if _can_assign_project(cursor, actor_user_id, actor_is_superuser, pid):
                         cursor.execute(
                             """
-                            INSERT INTO project_members (project_id, user_id, role)
+                            INSERT INTO mon_project_members (project_id, user_id, role)
                             VALUES (%s, %s, %s)
                             """,
                             (pid, new_user_id, role),
@@ -313,7 +316,7 @@ def assign_user_project(
             cursor.execute(
                 """
                 SELECT id
-                FROM project_members
+                FROM mon_project_members
                 WHERE project_id = %s AND user_id = %s
                 LIMIT 1
                 """,
@@ -322,13 +325,13 @@ def assign_user_project(
             existing = cursor.fetchone()
             if existing is not None:
                 cursor.execute(
-                    "UPDATE project_members SET role = %s WHERE id = %s",
+                    "UPDATE mon_project_members SET role = %s WHERE id = %s",
                     (role, existing["id"]),
                 )
             else:
                 cursor.execute(
                     """
-                    INSERT INTO project_members (project_id, user_id, role)
+                    INSERT INTO mon_project_members (project_id, user_id, role)
                     VALUES (%s, %s, %s)
                     """,
                     (project_id, user_id, role),
@@ -358,7 +361,7 @@ def remove_user_project(
 
             cursor.execute(
                 """
-                DELETE FROM project_members
+                DELETE FROM mon_project_members
                 WHERE project_id = %s AND user_id = %s
                 """,
                 (project_id, user_id),

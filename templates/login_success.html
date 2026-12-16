@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}관리 목록 | hspt_mon{% endblock %}
+{% block title %}모니터링 프로젝트 관리 | hspt_mon{% endblock %}
 {% block page_title %}로그인 성공{% endblock %}
 
 {% block head_extra %}
@@ -12,98 +12,236 @@
 {% endblock %}
 
 {% block content %}
-<section class="card" aria-labelledby="managed-list-title">
-  <p class="welcome-banner">
-    {% if user %}
-      <strong>{{ user.full_name }}</strong> ({{ user.username }})님, 로그인에 성공했습니다.
-    {% else %}
-      로그인에 성공했습니다.
+<div class="maintenance-stack">
+  <section class="card" aria-labelledby="managed-list-title">
+    <p class="welcome-banner">
+      {% if user %}
+        <strong>{{ user.full_name }}</strong> ({{ user.username }})님, 로그인에 성공했습니다.
+      {% else %}
+        로그인에 성공했습니다.
+      {% endif %}
+    </p>
+
+    {% if error_message %}
+    <p class="message" role="alert">{{ error_message }}</p>
     {% endif %}
-  </p>
 
-  {% if error_message %}
-  <p class="message" role="alert">{{ error_message }}</p>
-  {% endif %}
-
-  <div class="section-header">
-    <h2 id="managed-list-title">관리 중인 수배전반 / 프로젝트 목록 ({{ projects | length }})</h2>
-    <div class="header-controls">
-      <div class="view-switcher" role="group" aria-label="관리 목록 보기 방식">
-        <button type="button" class="view-btn is-active" data-view-mode="list">목록으로 보기</button>
-        <button type="button" class="view-btn" data-view-mode="map">지도로 보기</button>
-      </div>
-      <div class="api-links">
-        <a class="api-link" href="/api/projects" target="_blank" rel="noopener">REST API (JSON)</a>
-        <a class="api-link" href="/docs" target="_blank" rel="noopener">API 문서</a>
+    <div class="section-header">
+      <h2 id="managed-list-title">수배전반 모니터링 프로젝트 목록 ({{ projects | length }})</h2>
+      <div class="header-controls">
+        <div class="view-switcher" role="group" aria-label="관리 목록 보기 방식">
+          <button type="button" class="view-btn is-active" data-view-mode="list">목록으로 보기</button>
+          <button type="button" class="view-btn" data-view-mode="map">지도로 보기</button>
+        </div>
+        <div class="api-links">
+          <a class="api-link" href="/api/projects" target="_blank" rel="noopener">REST API (JSON)</a>
+          <a class="api-link" href="/docs" target="_blank" rel="noopener">API 문서</a>
+        </div>
       </div>
     </div>
-  </div>
 
-  {% if projects %}
-  <div id="projects-list-view">
-    <ul class="project-list">
-      {% for project in projects %}
-      <li class="project-card">
-        <div class="project-top">
-          <div>
-            <span class="project-code">{{ project.code }}</span>
-            <h3 class="project-name">{{ project.name }}</h3>
+    {% if projects %}
+    <div id="projects-list-view">
+      <ul class="project-list">
+        {% for project in projects %}
+        <li class="project-card">
+          <div class="project-top">
+            <div>
+              <span class="project-code">{{ project.code }}</span>
+              <h3 class="project-name">{{ project.name }}</h3>
+            </div>
+            <div class="badges">
+              <span class="badge badge-role">{{ project.role }}</span>
+              <span class="badge badge-status status-{{ project.status | lower }}">{{ project.status }}</span>
+            </div>
           </div>
-          <div class="badges">
-            <span class="badge badge-role">{{ project.role }}</span>
-            <span class="badge badge-status status-{{ project.status | lower }}">{{ project.status }}</span>
+          {% if project.description %}
+          <p class="project-desc">{{ project.description }}</p>
+          {% endif %}
+          <div class="project-meta">
+            <span>
+              위치: {{ project.location_name or "미지정" }} ·
+              기간:
+              {% if project.start_date or project.end_date %}
+                {{ project.start_date or "-" }} ~ {{ project.end_date or "-" }}
+              {% else %}
+                미지정
+              {% endif %}
+            </span>
+            <div class="record-actions">
+              <a class="mini-btn" href="/api/projects/{{ project.id }}" target="_blank" rel="noopener">JSON 상세</a>
+              {% if project.role in ("ADMIN", "OWNER", "MANAGER") %}
+              <a class="mini-btn" href="/login/success?edit_id={{ project.id }}">수정</a>
+              {% endif %}
+              {% if project.role in ("ADMIN", "OWNER") %}
+              <form class="inline-form" method="post" action="/projects/{{ project.id }}/delete">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <button class="mini-btn mini-btn-danger" type="submit">삭제</button>
+              </form>
+              {% endif %}
+            </div>
           </div>
-        </div>
-        {% if project.description %}
-        <p class="project-desc">{{ project.description }}</p>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+
+    <div id="projects-map-view" class="map-view-wrap" hidden>
+      <div class="map-layout">
+        <div id="projects-map" class="projects-map" aria-label="관리 대상 지도"></div>
+        <aside class="map-sidebar" aria-label="지도 선택 항목">
+          <h3 class="map-sidebar-title">현장 목록 ({{ projects | length }})</h3>
+          <ul class="map-item-list">
+            {% for project in projects %}
+            <li>
+              <button
+                type="button"
+                class="map-item-btn"
+                data-project-id="{{ project.id }}"
+              >
+                <span class="map-item-code">{{ project.code }}</span>
+                <strong class="map-item-name">{{ project.name }}</strong>
+                <span class="map-item-loc">{{ project.location_name or "위치 정보" }}</span>
+              </button>
+            </li>
+            {% endfor %}
+          </ul>
+        </aside>
+      </div>
+      <p class="map-note">※ 마커 또는 우측 현장 항목을 클릭하면 상세 정보를 확인할 수 있습니다.</p>
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <p>등록된 수배전반 모니터링 프로젝트가 없습니다. 아래 양식에서 새 모니터링 프로젝트를 생성해 주세요.</p>
+    </div>
+    {% endif %}
+  </section>
+
+  <section class="card" aria-labelledby="mon-project-form-title">
+    <div class="section-header">
+      <h2 id="mon-project-form-title">
+        {% if editing_project %}
+          모니터링 프로젝트 수정 ({{ editing_project.code }})
+        {% else %}
+          새 수배전반 모니터링 프로젝트 생성
         {% endif %}
-        <div class="project-meta">
-          <span>
-            위치: {{ project.location_name or "미지정" }} ·
-            기간:
-            {% if project.start_date or project.end_date %}
-              {{ project.start_date or "-" }} ~ {{ project.end_date or "-" }}
-            {% else %}
-              미지정
-            {% endif %}
-          </span>
-          <a class="detail-link" href="/api/projects/{{ project.id }}" target="_blank" rel="noopener">JSON 상세</a>
-        </div>
-      </li>
-      {% endfor %}
-    </ul>
-  </div>
-
-  <div id="projects-map-view" class="map-view-wrap" hidden>
-    <div class="map-layout">
-      <div id="projects-map" class="projects-map" aria-label="관리 대상 지도"></div>
-      <aside class="map-sidebar" aria-label="지도 선택 항목">
-        <h3 class="map-sidebar-title">현장 목록 ({{ projects | length }})</h3>
-        <ul class="map-item-list">
-          {% for project in projects %}
-          <li>
-            <button
-              type="button"
-              class="map-item-btn"
-              data-project-id="{{ project.id }}"
-            >
-              <span class="map-item-code">{{ project.code }}</span>
-              <strong class="map-item-name">{{ project.name }}</strong>
-              <span class="map-item-loc">{{ project.location_name or "위치 정보" }}</span>
-            </button>
-          </li>
-          {% endfor %}
-        </ul>
-      </aside>
+      </h2>
+      {% if editing_project %}
+      <a class="api-link" href="/login/success">수정 취소</a>
+      {% endif %}
     </div>
-    <p class="map-note">※ 현재 위치 좌표는 샘플 좌표로 표시됩니다. 마커 또는 우측 항목을 클릭하면 상세 정보를 확인할 수 있습니다.</p>
-  </div>
-  {% else %}
-  <div class="empty-state">
-    <p>현재 관리 중이거나 배정된 항목이 없습니다.</p>
-  </div>
-  {% endif %}
-</section>
+
+    <form
+      class="maintenance-form"
+      method="post"
+      action="{% if editing_project %}/projects/{{ editing_project.id }}/update{% else %}/projects{% endif %}"
+    >
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="form-grid">
+        {% if not editing_project %}
+        <div class="form-field">
+          <label for="code">프로젝트 코드</label>
+          <input id="code" name="code" type="text" maxlength="50" placeholder="예: MON-HSPT-001" required>
+        </div>
+        {% endif %}
+
+        <div class="form-field">
+          <label for="name">프로젝트명</label>
+          <input
+            id="name"
+            name="name"
+            type="text"
+            maxlength="200"
+            value="{{ editing_project.name if editing_project else '' }}"
+            placeholder="예: 효성파워텍 제1공장 수배전반 모니터링"
+            required
+          >
+        </div>
+
+        <div class="form-field">
+          <label for="status">운영 상태</label>
+          <select id="status" name="status">
+            {% for st in project_statuses %}
+            <option value="{{ st }}" {% if editing_project and editing_project.status == st %}selected{% endif %}>
+              {{ st }}
+            </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="form-field">
+          <label for="location_name">현장 위치</label>
+          <input
+            id="location_name"
+            name="location_name"
+            type="text"
+            maxlength="150"
+            value="{{ editing_project.location_name or '' if editing_project else '' }}"
+            placeholder="예: 경기 안양 제1공장"
+          >
+        </div>
+
+        <div class="form-field">
+          <label for="latitude">위도 (선택)</label>
+          <input
+            id="latitude"
+            name="latitude"
+            type="text"
+            value="{{ editing_project.latitude if editing_project and editing_project.latitude is not none else '' }}"
+            placeholder="예: 37.3943"
+          >
+        </div>
+
+        <div class="form-field">
+          <label for="longitude">경도 (선택)</label>
+          <input
+            id="longitude"
+            name="longitude"
+            type="text"
+            value="{{ editing_project.longitude if editing_project and editing_project.longitude is not none else '' }}"
+            placeholder="예: 126.9568"
+          >
+        </div>
+
+        <div class="form-field">
+          <label for="start_date">시작일</label>
+          <input
+            id="start_date"
+            name="start_date"
+            type="date"
+            value="{{ editing_project.start_date or '' if editing_project else '' }}"
+          >
+        </div>
+
+        <div class="form-field">
+          <label for="end_date">종료일</label>
+          <input
+            id="end_date"
+            name="end_date"
+            type="date"
+            value="{{ editing_project.end_date or '' if editing_project else '' }}"
+          >
+        </div>
+      </div>
+
+      <div class="form-field">
+        <label for="description">설명</label>
+        <textarea
+          id="description"
+          name="description"
+          rows="2"
+          placeholder="수배전반 모니터링 대상 및 구성 설명을 입력하세요."
+        >{{ editing_project.description or '' if editing_project else '' }}</textarea>
+      </div>
+
+      <div class="form-actions">
+        <button class="primary-button" type="submit">
+          {% if editing_project %}프로젝트 수정 저장{% else %}모니터링 프로젝트 생성{% endif %}
+        </button>
+      </div>
+    </form>
+  </section>
+</div>
 
 {% if projects %}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>

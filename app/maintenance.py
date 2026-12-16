@@ -101,7 +101,7 @@ def list_maintenance_records(
             join_clause = (
                 ""
                 if is_superuser
-                else "LEFT JOIN project_members pm ON pm.project_id = p.id AND pm.user_id = %s"
+                else "LEFT JOIN mon_project_members pm ON pm.project_id = p.id AND pm.user_id = %s"
             )
             query_params = ([user_id] if not is_superuser else []) + params
 
@@ -123,7 +123,7 @@ def list_maintenance_records(
                     m.created_at,
                     m.updated_at
                 FROM maintenance_records m
-                INNER JOIN projects p ON p.id = m.project_id
+                INNER JOIN mon_projects p ON p.id = m.project_id
                 {join_clause}
                 {where_clause}
                 ORDER BY
@@ -167,7 +167,7 @@ def get_maintenance_record(user_id: int, record_id: int) -> Optional[Dict[str, A
                     m.created_at,
                     m.updated_at
                 FROM maintenance_records m
-                INNER JOIN projects p ON p.id = m.project_id
+                INNER JOIN mon_projects p ON p.id = m.project_id
                 WHERE m.id = %s
                 LIMIT 1
                 """,

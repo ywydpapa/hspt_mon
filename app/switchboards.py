@@ -142,7 +142,7 @@ def list_switchboards(
             join_clause = (
                 ""
                 if is_superuser
-                else "LEFT JOIN project_members pm ON pm.project_id = p.id AND pm.user_id = %s"
+                else "LEFT JOIN mon_project_members pm ON pm.project_id = p.id AND pm.user_id = %s"
             )
             query_params = ([user_id] if not is_superuser else []) + params
 
@@ -169,7 +169,7 @@ def list_switchboards(
                     s.created_at,
                     s.updated_at
                 FROM switchboards s
-                INNER JOIN projects p ON p.id = s.project_id
+                INNER JOIN mon_projects p ON p.id = s.project_id
                 {join_clause}
                 {where_clause}
                 ORDER BY s.updated_at DESC, s.id DESC
@@ -211,7 +211,7 @@ def get_switchboard(user_id: int, switchboard_id: int) -> Optional[Dict[str, Any
                     s.created_at,
                     s.updated_at
                 FROM switchboards s
-                INNER JOIN projects p ON p.id = s.project_id
+                INNER JOIN mon_projects p ON p.id = s.project_id
                 WHERE s.id = %s
                 LIMIT 1
                 """,

@@ -245,6 +245,17 @@ def test_api_me_and_projects_return_managed_items(client, monkeypatch):
         "get_managed_project",
         lambda uid, pid: _sample_projects()[0] if pid == 2 else None,
     )
+    monkeypatch.setattr(
+        project_routes,
+        "create_mon_project",
+        lambda *_, **__: {**_sample_projects()[0], "code": "MON-HSPT-001"},
+    )
+    monkeypatch.setattr(
+        project_routes,
+        "update_mon_project",
+        lambda *_, **kwargs: {**_sample_projects()[0], "name": kwargs.get("name", "수정된 프로젝트")},
+    )
+    monkeypatch.setattr(project_routes, "delete_mon_project", lambda *_: True)
 
     me_response = client.get("/api/me")
     assert me_response.status_code == 200
@@ -261,6 +272,20 @@ def test_api_me_and_projects_return_managed_items(client, monkeypatch):
 
     missing_response = client.get("/api/projects/999")
     assert missing_response.status_code == 404
+
+    create_response = client.post(
+        "/api/projects",
+        json={"code": "MON-HSPT-001", "name": "효성파워텍 제1공장 수배전반 모니터링"},
+    )
+    assert create_response.status_code == 201
+    assert create_response.json()["code"] == "MON-HSPT-001"
+
+    patch_response = client.patch("/api/projects/2", json={"name": "수정된 프로젝트"})
+    assert patch_response.status_code == 200
+    assert patch_response.json()["name"] == "수정된 프로젝트"
+
+    delete_response = client.delete("/api/projects/2")
+    assert delete_response.status_code == 204
 
 
 def test_list_managed_projects_queries_membership_for_regular_user(monkeypatch):
@@ -281,6 +306,7 @@ def test_list_managed_projects_queries_membership_for_regular_user(monkeypatch):
             "updated_at": None,
         }
     ]
+    monkeypatch.setattr(project_service, "ensure_mon_project_tables", lambda: None)
     monkeypatch.setattr(project_service, "get_db_connection", lambda: connection)
 
     result = project_service.list_managed_projects(6)

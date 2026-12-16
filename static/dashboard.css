@@ -941,7 +941,8 @@ html[data-menu-position="top"] .nav-footer {
 }
 
 .badge-status.status-completed,
-.badge-status.status-normal {
+.badge-status.status-normal,
+.badge-status.status-active {
   background: #e7f7ed;
   color: #1d7a42;
 }
